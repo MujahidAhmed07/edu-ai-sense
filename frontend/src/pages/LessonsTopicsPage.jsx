@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  DEMO_LESSON_URL,
   EXTENSION_DOWNLOAD_URL,
   analyzeLessonText,
   fetchCourseRisk,
@@ -154,14 +155,25 @@ export default function LessonsTopicsPage({ token }) {
             <code>chrome://extensions</code> (Developer mode) to analyze any lesson page with OpenRouter AI.
           </div>
         </div>
-        <a
-          href={EXTENSION_DOWNLOAD_URL}
-          download="edu-ai-sense-extension.zip"
-          className="btn btn-primary"
-          style={{ textDecoration: "none" }}
-        >
-          ↓ Download Extension (.zip)
-        </a>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <a
+            href={DEMO_LESSON_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="btn"
+            style={{ textDecoration: "none" }}
+          >
+            Open Live Demo Lesson ↗
+          </a>
+          <a
+            href={EXTENSION_DOWNLOAD_URL}
+            download="edu-ai-sense-extension.zip"
+            className="btn btn-primary"
+            style={{ textDecoration: "none" }}
+          >
+            ↓ Download Extension (.zip)
+          </a>
+        </div>
       </div>
 
       {loading ? (

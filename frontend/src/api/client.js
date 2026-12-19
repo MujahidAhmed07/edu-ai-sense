@@ -130,6 +130,7 @@ export async function fetchLessons(courseId) {
 }
 
 export const EXTENSION_DOWNLOAD_URL = `${API_BASE}/extension/download`;
+export const DEMO_LESSON_URL = `${API_BASE}/demo-lesson`;
 
 export async function analyzeLessonText(payload) {
   const res = await fetch(`${API_BASE}/lesson/analyze`, {

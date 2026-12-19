@@ -1,5 +1,5 @@
 import React from "react";
-import { EXTENSION_DOWNLOAD_URL } from "../api/client";
+import { DEMO_LESSON_URL, EXTENSION_DOWNLOAD_URL } from "../api/client";
 
 export default function Navbar({ user, activeTab, onChangeTab, onLogout }) {
   return (
@@ -41,6 +41,15 @@ export default function Navbar({ user, activeTab, onChangeTab, onLogout }) {
       </nav>
 
       <div className="user-area">
+        <a
+          href={DEMO_LESSON_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="btn"
+          style={{ textDecoration: "none", padding: "6px 11px", fontSize: "0.82rem" }}
+        >
+          Demo Page ↗
+        </a>
         <a
           href={EXTENSION_DOWNLOAD_URL}
           download="edu-ai-sense-extension.zip"

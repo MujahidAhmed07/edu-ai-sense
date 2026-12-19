@@ -53,6 +53,15 @@ app.include_router(lessons.router)
 app.include_router(settings_router.router)
 
 EXTENSION_ZIP_PATH = BACKEND_DIR / "static" / "edu-ai-sense-extension.zip"
+DEMO_LESSON_PATH = BACKEND_DIR / "static" / "demo_lesson.html"
+
+
+@app.get("/demo-lesson", include_in_schema=False)
+def serve_demo_lesson():
+    """Serve the live university demo lecture page for testing EDU AI Sense."""
+    if not DEMO_LESSON_PATH.is_file():
+        raise HTTPException(status_code=404, detail="Demo lesson page not found.")
+    return FileResponse(str(DEMO_LESSON_PATH), media_type="text/html")
 
 
 @app.get("/extension/download", tags=["extension"])

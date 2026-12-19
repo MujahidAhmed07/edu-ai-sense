@@ -332,3 +332,11 @@ def test_junk_lorem_ipsum_triggers_red_alert(client_and_db, monkeypatch: pytest.
     assert data["junk_alert"]["severity"] == "critical"
     assert "lorem ipsum" in data["junk_alert"]["snippets"]
     assert data["content_check"]["status"] == "outdated"
+
+
+def test_demo_lesson_page_served_live(client_and_db) -> None:
+    client, _db = client_and_db
+    resp = client.get("/demo-lesson")
+    assert resp.status_code == 200
+    assert "text/html" in resp.headers["content-type"]
+    assert "Meridian University" in resp.text

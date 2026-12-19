@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Meridian University — Computer Science Lecture Notes</title>
+  <style>
+    :root {
+      --bg: #f9f9f7;
+      --surface: #ffffff;
+      --subtle: #f3f4f6;
+      --border: #e5e7eb;
+      --text: #18181b;
+      --muted: #52525b;
+      --accent: #1e3a5f;
+      --accent-soft: #eef2f6;
+      --code-bg: #f4f4f5;
+      --code-border: #e4e4e7;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    header.site-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-inner {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .uni-brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .uni-name {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.01em;
+    }
+
+    .dept-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      border-left: 1px solid var(--border);
+      padding-left: 10px;
+    }
+
+    .term-meta {
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .page-grid {
+      max-width: 1140px;
+      margin: 28px auto 60px;
+      padding: 0 24px;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 36px;
+      align-items: start;
+    }
+
+    aside.toc {
+      position: sticky;
+      top: 24px;
+    }
+
+    .toc-heading {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 0 0 10px 10px;
+    }
+
+    .toc-btn {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-left: 2px solid transparent;
+      padding: 9px 12px;
+      margin-bottom: 4px;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 0.9rem;
+      transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .toc-btn:hover {
+      color: var(--text);
+      background: rgba(0, 0, 0, 0.025);
+    }
+
+    .toc-btn.active {
+      color: var(--accent);
+      font-weight: 600;
+      border-left-color: var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 6px 6px 0;
+    }
+
+    .toc-sub {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 400;
+      color: #71717a;
+      margin-top: 2px;
+    }
+
+    main.article-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 40px 48px;
+    }
+
+    .kicker {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1.25;
+      margin: 0 0 12px;
+      color: #09090b;
+    }
+
+    .byline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 0.86rem;
+      color: var(--muted);
+      padding-bottom: 20px;
+      margin-bottom: 26px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .objectives-box {
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px 20px;
+      margin-bottom: 28px;
+    }
+
+    .objectives-box h2 {
+      margin: 0 0 8px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .objectives-box ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 0.93rem;
+      color: #27272a;
+    }
+
+    .objectives-box li {
+      margin-bottom: 4px;
+    }
+
+    h2.section-heading {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+      margin: 30px 0 10px;
+      color: #18181b;
+    }
+
+    p {
+      margin: 0 0 14px;
+      font-size: 0.98rem;
+      color: #27272a;
+    }
+
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--code-border);
+      border-radius: 6px;
+      padding: 14px 18px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #18181b;
+      margin: 16px 0 20px;
+    }
+
+    .summary-note {
+      border-left: 3px solid var(--accent);
+      padding: 10px 16px;
+      margin-top: 26px;
+      background: var(--accent-soft);
+      font-size: 0.94rem;
+      color: #1e293b;
+    }
+
+    .exercise-section {
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 0.94rem;
+      color: #3f3f46;
+    }
+
+    .lecture-pager {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 30px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+
+    .pager-link {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 14px;
+      cursor: pointer;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .pager-link:hover {
+      background: var(--accent-soft);
+    }
+
+    .pager-link:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    @media (max-width: 860px) {
+      .page-grid {
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }
+      aside.toc { position: static; }
+      main.article-wrap { padding: 24px 20px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="uni-brand">
+        <span class="uni-name">Meridian University</span>
+        <span class="dept-label">School of Computing &amp; Information Systems</span>
+      </div>
+      <nav style="display:flex;align-items:center;gap:14px;font-size:0.84rem;">
+        <a href="#db-indexing" style="color:var(--accent);text-decoration:none;font-weight:600;">DB Indexing</a>
+        <a href="#db-transactions" style="color:var(--muted);text-decoration:none;">Transactions</a>
+        <a href="#cs-dp" style="color:var(--muted);text-decoration:none;">Dynamic Prog.</a>
+        <a href="#se-testing" style="color:var(--muted);text-decoration:none;">Testing</a>
+        <a href="/" style="color:var(--accent);text-decoration:none;border-left:1px solid var(--border);padding-left:12px;font-weight:600;">Staff CRM &rarr;</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page-grid">
+    <aside class="toc" aria-label="Lecture navigation">
+      <p class="toc-heading">Lecture Modules</p>
+      <div id="lectureNav"></div>
+    </aside>
+
+    <main id="lessonMain" class="article-wrap"></main>
+  </div>
+
+  <script>
+    const LECTURE_KEYS = ["db-indexing", "db-transactions", "cs-dp", "se-testing"];
+
+    const LECTURES = {
+      "db-indexing": {
+        label: "Query Optimization & Indexing",
+        sub: "Module 7 • Relational Internals",
+        kicker: "Database Internals • Module 7",
+        title: "Query Optimization & Indexing",
+        instructor: "Dr. A. Rahman",
+        duration: "12 min read",
+        updated: "Spring 2026",
+        objectives: [
+          "Explain how a cost-based query optimizer translates declarative SQL into a physical execution plan.",
+          "Design single-column and composite B-Tree indexes using the leftmost prefix rule.",
+          "Diagnose sequential scans and expensive sort operators using EXPLAIN ANALYZE."
+        ],
+        sections: [
+          {
+            heading: "1. From Declarative SQL to Physical Execution Plans",
+            paragraphs: [
+              "Relational database management systems separate what data a query requests from how that data is retrieved from disk pages. When a SQL statement is submitted, the parser produces an abstract syntax tree and the query optimizer explores equivalent logical and physical operator trees.",
+              "A cost-based optimizer estimates disk I/O and CPU work for each candidate plan using catalog statistics including table cardinality, value histograms, and index selectivity. Outdated statistics can mislead the planner into picking a costly nested-loop join over a hash join."
+            ]
+          },
+          {
+            heading: "2. B-Tree Indexes and the Leftmost Prefix Rule",
+            paragraphs: [
+              "A B-Tree index maintains sorted search keys inside a balanced multi-way tree so equality lookups (=), range predicates (<, >, BETWEEN), and ORDER BY clauses avoid scanning the entire heap table.",
+              "Composite indexes sort rows across multiple columns from left to right. An index defined on (department_id, salary) accelerates predicates filtering on department_id alone or on both columns together, whereas filtering only on salary cannot use the leading key."
+            ],
+            code: "CREATE INDEX idx_emp_dept_salary\n  ON employees (department_id, salary DESC);\n\nEXPLAIN ANALYZE\nSELECT employee_id, salary\nFROM employees\nWHERE department_id = 42 AND salary > 85000\nORDER BY salary DESC;"
+          },
+          {
+            heading: "3. Join Algorithms & Execution Diagnostics",
+            paragraphs: [
+              "Depending on relation sizes, work memory, and index availability, optimizers select among Nested-Loop Joins, Hash Joins, and Sort-Merge Joins. Nested-loop joins excel when the outer input is small and the inner table has an index on the join key.",
+              "Running EXPLAIN ANALYZE executes the query and reports estimated versus actual row counts alongside per-node timing. Large row-estimate discrepancies or unexpected Seq Scan nodes indicate missing indexes or stale planner statistics."
+            ]
+          }
+        ],
+        takeaway: "Summary: Verify query execution plans with EXPLAIN ANALYZE, index selective filter and join keys, and respect leftmost column order in composite B-Tree indexes.",
+        exercise: "Seminar Exercise: Explain why an index on (created_at, user_id) does not accelerate a lookup filtering exclusively on user_id = 104, and how ANALYZE affects planner cost estimates."
+      },
+      "db-transactions": {
+        label: "Transactions & Concurrency Control",
+        sub: "Module 8 • ACID & MVCC",
+        kicker: "Database Internals • Module 8",
+        title: "Transactions & Concurrency Control",
+        instructor: "Dr. A. Rahman",
+        duration: "14 min read",
+        updated: "Spring 2026",
+        objectives: [
+          "Define Atomicity, Consistency, Isolation, and Durability (ACID) guarantees.",
+          "Distinguish Read Committed, Repeatable Read, and Serializable isolation levels.",
+          "Compare Strict Two-Phase Locking (2PL) with Multi-Version Concurrency Control (MVCC)."
+        ],
+        sections: [
+          {
+            heading: "1. Concurrency Anomalies and Atomicity",
+            paragraphs: [
+              "Multi-user database servers interleave thousands of concurrent transactions. Without isolation protocols, concurrent updates produce lost updates, dirty reads of uncommitted changes, non-repeatable reads, and phantom rows.",
+              "Write-ahead logging (WAL) records every modification sequentially before data pages are flushed, ensuring committed transactions survive crashes while aborted ones roll back cleanly."
+            ]
+          },
+          {
+            heading: "2. Locking Protocols and Isolation Levels",
+            paragraphs: [
+              "Strict Two-Phase Locking acquires shared read locks and exclusive write locks prior to data access and holds exclusive locks until COMMIT or ROLLBACK. Cyclic lock dependencies cause deadlocks, which the database resolves by aborting one participant.",
+              "SQL defines four isolation levels—Read Uncommitted, Read Committed, Repeatable Read, and Serializable—allowing engineers to balance throughput against strict serializability."
+            ],
+            code: "BEGIN;\nSELECT balance FROM accounts WHERE id = 101 FOR UPDATE;\nUPDATE accounts SET balance = balance - 250 WHERE id = 101;\nUPDATE accounts SET balance = balance + 250 WHERE id = 202;\nCOMMIT;"
+          },
+          {
+            heading: "3. Multi-Version Concurrency Control (MVCC)",
+            paragraphs: [
+              "PostgreSQL and MySQL InnoDB implement MVCC by retaining older row versions so read queries inspect a consistent snapshot without blocking concurrent writers."
+            ]
+          }
+        ],
+        takeaway: "Summary: Keep transactions concise to reduce lock contention, use explicit row locking when updating balances, and handle serialization retries in application code.",
+        exercise: "Seminar Exercise: Construct a two-transaction schedule demonstrating a write-skew anomaly under Snapshot Isolation."
+      },
+      "cs-dp": {
+        label: "Dynamic Programming",
+        sub: "Module 10 • Algorithm Design",
+        kicker: "Algorithms • Module 10",
+        title: "Dynamic Programming: Optimal Substructure & Recurrences",
+        instructor: "Prof. S. Lin",
+        duration: "15 min read",
+        updated: "Spring 2026",
+        objectives: [
+          "Recognize optimal substructure and overlapping subproblems in optimization tasks.",
+          "Transform exponential recursion into polynomial-time memoization and bottom-up tables.",
+          "Implement space-compressed 0/1 Knapsack without introducing state-transition bugs."
+        ],
+        sections: [
+          {
+            heading: "1. Identifying Overlapping Subproblems",
+            paragraphs: [
+              "Divide-and-conquer splits problems into independent subproblems, whereas dynamic programming applies when recursive subproblems repeat exponentially across the call tree.",
+              "Before writing code, define the DP state clearly, express the recurrence relation in terms of smaller subproblems, and establish base cases."
+            ]
+          },
+          {
+            heading: "2. Top-Down Memoization vs. Bottom-Up Tabulation",
+            paragraphs: [
+              "Memoization caches recursive return values on demand, while tabulation computes states iteratively from base cases upward—avoiding recursion depth limits and enabling 1D memory compression.",
+              "For 0/1 Knapsack with n items and capacity W, bottom-up tabulation reduces runtime from O(2^n) to O(nW)."
+            ],
+            code: "def knapsack(weights, values, capacity):\n    dp = [0] * (capacity + 1)\n    for w_i, v_i in zip(weights, values):\n        for cap in range(capacity, w_i - 1, -1):\n            dp[cap] = max(dp[cap], dp[cap - w_i] + v_i)\n    return dp[capacity]"
+          }
+        ],
+        takeaway: "Summary: Always define the exact meaning of dp[i] first, verify base cases, and iterate capacity downward in 1D 0/1 Knapsack.",
+        exercise: "Seminar Exercise: Trace the dp array for weights=[2,3], values=[4,5], capacity=4 and explain why ascending capacity iteration breaks 0/1 constraints."
+      },
+      "se-testing": {
+        label: "Integration & System Testing",
+        sub: "Module 6 • Software Quality",
+        kicker: "Software Engineering • Module 6",
+        title: "Integration & System Testing in Web Services",
+        instructor: "Dr. M. Patel",
+        duration: "11 min read",
+        updated: "Spring 2026",
+        objectives: [
+          "Position unit, integration, and end-to-end tests appropriately across the test pyramid.",
+          "Test HTTP routing, validation, and database queries together with isolated fixtures.",
+          "Eliminate non-deterministic flaky tests from continuous integration pipelines."
+        ],
+        sections: [
+          {
+            heading: "1. Catching Boundary Defects Early",
+            paragraphs: [
+              "Unit tests verify isolated functions with mocks, yet production outages commonly arise at boundaries: SQL constraints, JSON schema mismatches, authentication guards, and HTTP status codes.",
+              "API integration tests wire real routers against temporary test databases so serialization and persistence are verified end to end."
+            ],
+            code: "def test_health_integration(client_and_db):\n    client, _db = client_and_db\n    response = client.get('/health')\n    assert response.status_code == 200\n    assert response.json() == {'status': 'ok'}"
+          }
+        ],
+        takeaway: "Summary: Pair fast unit suites with isolated API/database integration tests and lean end-to-end smoke checks.",
+        exercise: "Seminar Exercise: List three defects caught by SQLite-backed API tests that mocked unit tests overlook."
+      }
+    };
+
+    const nav = document.getElementById("lectureNav");
+    const main = document.getElementById("lessonMain");
+
+    function getActiveKey() {
+      const hash = window.location.hash.replace(/^#/, "");
+      return LECTURES[hash] ? hash : "db-indexing";
+    }
+
+    function selectLecture(key) {
+      window.location.hash = key;
+      renderLecture(key);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderLecture(key) {
+      const lec = LECTURES[key] || LECTURES["db-indexing"];
+      document.title = `Meridian University — ${lec.title}`;
+
+      nav.replaceChildren();
+      LECTURE_KEYS.forEach((k) => {
+        const item = LECTURES[k];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `toc-btn ${k === key ? "active" : ""}`;
+        btn.innerHTML = `${item.label}<span class="toc-sub">${item.sub}</span>`;
+        btn.addEventListener("click", () => selectLecture(k));
+        nav.appendChild(btn);
+      });
+
+      const sectionsHtml = lec.sections
+        .map((s) => {
+          const paras = s.paragraphs.map((p) => `<p>${p}</p>`).join("");
+          const code = s.code ? `<pre><code>${s.code}</code></pre>` : "";
+          return `<section><h2 class="section-heading">${s.heading}</h2>${paras}${code}</section>`;
+        })
+        .join("");
+
+      const idx = LECTURE_KEYS.indexOf(key);
+      const prevKey = idx > 0 ? LECTURE_KEYS[idx - 1] : null;
+      const nextKey = idx < LECTURE_KEYS.length - 1 ? LECTURE_KEYS[idx + 1] : null;
+
+      main.innerHTML = `
+        <div class="kicker">${lec.kicker}</div>
+        <h1>${lec.title}</h1>
+        <div class="byline">
+          <span>Instructor: ${lec.instructor}</span>
+          <span>&bull;</span>
+          <span>${lec.updated}</span>
+          <span>&bull;</span>
+          <span>${lec.duration}</span>
+        </div>
+        <div class="objectives-box">
+          <h2>Learning Objectives</h2>
+          <ul>${lec.objectives.map((o) => `<li>${o}</li>`).join("")}</ul>
+        </div>
+        ${sectionsHtml}
+        <div class="summary-note">${lec.takeaway}</div>
+        <div class="exercise-section">${lec.exercise}</div>
+        <section class="exercise-section">
+          <h2 class="section-heading" style="margin-top: 0;">Appendix: Supplemental Reading Notes</h2>
+          <p>
+            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt
+            ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation
+            ullamco laboris nisi ut aliquip ex ea commodo consequat.
+          </p>
+          <p>
+            Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat
+            nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui
+            officia deserunt mollit anim id est laborum.
+          </p>
+        </section>
+        <div class="lecture-pager">
+          <button type="button" class="pager-link" id="prevBtn" ${prevKey ? "" : "disabled"}>
+            &larr; ${prevKey ? LECTURES[prevKey].label : "Start"}
+          </button>
+          <button type="button" class="pager-link" id="nextBtn" ${nextKey ? "" : "disabled"}>
+            ${nextKey ? LECTURES[nextKey].label : "End"} &rarr;
+          </button>
+        </div>
+      `;
+
+      if (prevKey) {
+        document.getElementById("prevBtn").addEventListener("click", () => selectLecture(prevKey));
+      }
+      if (nextKey) {
+        document.getElementById("nextBtn").addEventListener("click", () => selectLecture(nextKey));
+      }
+    }
+
+    window.addEventListener("hashchange", () => renderLecture(getActiveKey()));
+    renderLecture(getActiveKey());
+  </script>
+</body>
+</html>
