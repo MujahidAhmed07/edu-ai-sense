@@ -246,3 +246,18 @@ def test_openrouter_upgrades_fallback_cache_and_returns_content_check(
     assert data["mode"] == "openrouter"
     assert data["content_check"]["status"] == "needs_update"
     assert "EXPLAIN ANALYZE" in data["content_check"]["verdict"]
+
+
+def test_extension_zip_download_endpoint(client_and_db) -> None:
+    import io
+    import zipfile
+
+    client, _db = client_and_db
+    resp = client.get("/extension/download")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/zip"
+    zf = zipfile.ZipFile(io.BytesIO(resp.content))
+    names = set(zf.namelist())
+    assert {"manifest.json", "content.js", "background.js", "sidepanel/sidepanel.js"}.issubset(
+        names
+    )

@@ -129,6 +129,8 @@ export async function fetchLessons(courseId) {
   return handleResponse(res);
 }
 
+export const EXTENSION_DOWNLOAD_URL = `${API_BASE}/extension/download`;
+
 export async function analyzeLessonText(payload) {
   const res = await fetch(`${API_BASE}/lesson/analyze`, {
     method: "POST",

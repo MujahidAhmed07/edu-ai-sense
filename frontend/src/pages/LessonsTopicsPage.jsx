@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  EXTENSION_DOWNLOAD_URL,
   analyzeLessonText,
   fetchCourseRisk,
   fetchCourses,
@@ -144,6 +145,24 @@ export default function LessonsTopicsPage({ token }) {
 
       {error && <div className="alert alert-error">{error}</div>}
       {analyzeMsg && <div className="alert alert-success">{analyzeMsg}</div>}
+
+      <div className="card" style={{ marginBottom: 20, display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 14 }}>
+        <div>
+          <strong>EDU AI Sense Chrome Extension</strong>
+          <div className="kpi-meta" style={{ marginTop: 2 }}>
+            Download the extension <code>.zip</code>, unzip it, and load unpacked in{" "}
+            <code>chrome://extensions</code> (Developer mode) to analyze any lesson page with OpenRouter AI.
+          </div>
+        </div>
+        <a
+          href={EXTENSION_DOWNLOAD_URL}
+          download="edu-ai-sense-extension.zip"
+          className="btn btn-primary"
+          style={{ textDecoration: "none" }}
+        >
+          ↓ Download Extension (.zip)
+        </a>
+      </div>
 
       {loading ? (
         <div className="card">Loading courses...</div>
