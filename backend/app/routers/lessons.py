@@ -1,0 +1,61 @@
+"""Lesson analysis router for EDU AI Sense extension (POST /lesson/analyze)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models import Course
+from app.services.lesson_analyzer import analyze_lesson_content
+
+router = APIRouter(prefix="/lesson", tags=["lesson"])
+
+
+class LessonAnalyzeRequest(BaseModel):
+    course_id: int
+    url: str = Field(default="", max_length=2000)
+    title: str = Field(default="", max_length=500)
+    text: str = Field(min_length=30, max_length=60000)
+
+
+@router.get("/courses")
+def list_extension_courses(db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Return non-personal course catalog for extension course selection."""
+    courses = db.query(Course).order_by(Course.id.asc()).all()
+    return {
+        "courses": [
+            {
+                "id": c.id,
+                "code": c.code,
+                "name": c.name,
+                "semester": c.semester,
+            }
+            for c in courses
+        ]
+    }
+
+
+@router.post("/analyze")
+def analyze_lesson(
+    payload: LessonAnalyzeRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Analyze visible lesson text for a course using Nebius + research and cache by URL hash."""
+    course = db.get(Course, payload.course_id)
+    if course is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Course not found.",
+        )
+
+    return analyze_lesson_content(
+        db,
+        course=course,
+        url=payload.url,
+        title=payload.title,
+        text=payload.text,
+    )

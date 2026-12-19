@@ -1,0 +1,177 @@
+"""Step 7 tests: /lesson/analyze, Nebius + research, confidence < 0.6 rule, and URL caching."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+import app.models  # noqa: F401
+from app.config import settings
+from app.database import Base, get_db
+from app.main import app as fastapi_app
+from app.models import Lesson, User
+from app.services.security import hash_password
+
+DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+
+
+@pytest.fixture()
+def client_and_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    db_file = tmp_path / "test_step7.db"
+    engine = create_engine(
+        f"sqlite:///{db_file.as_posix()}",
+        connect_args={"check_same_thread": False},
+    )
+    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    Base.metadata.create_all(bind=engine)
+
+    monkeypatch.setattr(settings, "NEBIUS_API_KEY", "")
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    fastapi_app.dependency_overrides[get_db] = override_get_db
+    db: Session = TestingSessionLocal()
+    try:
+        staff = User(
+            role="staff",
+            email="staff@eduinsight.edu",
+            password_hash=hash_password("staff1234"),
+        )
+        db.add(staff)
+        db.commit()
+
+        client = TestClient(fastapi_app)
+        login_resp = client.post(
+            "/auth/login",
+            json={"email": "staff@eduinsight.edu", "password": "staff1234"},
+        )
+        token = login_resp.json()["access_token"]
+        with (DATA_DIR / "demo_marks.csv").open("rb") as fh:
+            client.post(
+                "/upload/marks",
+                headers={"Authorization": f"Bearer {token}"},
+                files={"file": ("demo_marks.csv", fh.read(), "text/csv")},
+            )
+        yield client, db
+    finally:
+        db.close()
+        fastapi_app.dependency_overrides.clear()
+        engine.dispose()
+
+
+def test_lesson_analyze_matches_topic_caches_by_url_and_notes_weak_topic(
+    client_and_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, db = client_and_db
+
+    courses_resp = client.get("/lesson/courses")
+    assert courses_resp.status_code == 200
+    db202 = next(c for c in courses_resp.json()["courses"] if c["code"] == "DB202")
+
+    verified_url = "https://en.wikipedia.org/wiki/Query_optimization"
+    monkeypatch.setattr(
+        "app.services.lesson_analyzer.search_reference_sources",
+        lambda queries, limit_per_query=2: [
+            {
+                "query": "Query Optimization & Indexing",
+                "title": "Query optimization",
+                "snippet": "Database query optimizer evaluates execution plans.",
+                "url": verified_url,
+            }
+        ],
+    )
+
+    payload = {
+        "course_id": db202["id"],
+        "url": "http://127.0.0.1:5500/demo_lesson.html",
+        "title": "Query Optimization & Indexing",
+        "text": (
+            "Query optimization and indexing help relational databases choose low-cost execution plans. "
+            "B-Tree indexing speeds up lookup and range scans while EXPLAIN ANALYZE inspects query optimization."
+        ),
+    }
+
+    first = client.post("/lesson/analyze", json=payload)
+    assert first.status_code == 200, first.text
+    d1 = first.json()
+    assert d1["cached"] is False
+    assert d1["topic_confirmed"] is True
+    assert d1["matched_topic"] == "Query Optimization & Indexing"
+    assert d1["confidence"] >= 0.6
+    assert d1["weak_topic_note"] is not None
+    assert "Query Optimization & Indexing" in d1["weak_topic_note"]
+    assert any(s["url"] == verified_url for s in d1["sources"])
+
+    # Second call for the same URL hits URL-hash cache
+    second = client.post("/lesson/analyze", json=payload)
+    assert second.status_code == 200
+    d2 = second.json()
+    assert d2["cached"] is True
+    assert d2["matched_topic"] == "Query Optimization & Indexing"
+    assert db.query(Lesson).count() == 1
+
+
+def test_low_confidence_returns_topic_not_confirmed_and_nebius_enforces_topic_list(
+    client_and_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _db = client_and_db
+    db202 = next(c for c in client.get("/lesson/courses").json()["courses"] if c["code"] == "DB202")
+
+    monkeypatch.setattr(
+        "app.services.lesson_analyzer.search_reference_sources",
+        lambda queries, limit_per_query=2: [],
+    )
+
+    unrelated = client.post(
+        "/lesson/analyze",
+        json={
+            "course_id": db202["id"],
+            "url": "http://127.0.0.1:5500/unrelated.html",
+            "title": "Marine Biology Field Notes",
+            "text": "Coral reef biodiversity depends on water temperature, salinity, and seasonal currents across ocean basins.",
+        },
+    )
+    assert unrelated.status_code == 200
+    u_data = unrelated.json()
+    assert u_data["topic_confirmed"] is False
+    assert u_data["confidence"] < 0.6
+    assert u_data["matched_topic"] == "Topic not confirmed"
+
+    # Nebius returning a topic outside DB202's topic list must not be accepted as confirmed
+    monkeypatch.setattr(settings, "NEBIUS_API_KEY", "test-key")
+    monkeypatch.setattr(
+        "app.services.lesson_analyzer.call_nebius_chat",
+        lambda _s, _u: json.dumps(
+            {
+                "summary": ["Covers quantum computing gates."],
+                "matched_topic": "Quantum Entanglement",
+                "confidence": 0.92,
+                "research_notes": ["Not in DB202 syllabus."],
+                "verified_source_urls": ["https://fake.example.com/nope"],
+            }
+        ),
+    )
+    nebius_resp = client.post(
+        "/lesson/analyze",
+        json={
+            "course_id": db202["id"],
+            "url": "http://127.0.0.1:5500/quantum.html",
+            "title": "Quantum Gates",
+            "text": "Quantum gates manipulate qubits using unitary matrices across quantum circuits.",
+        },
+    )
+    assert nebius_resp.status_code == 200
+    n_data = nebius_resp.json()
+    assert n_data["topic_confirmed"] is False
+    assert n_data["matched_topic"] == "Topic not confirmed"
+    assert n_data["sources"] == []

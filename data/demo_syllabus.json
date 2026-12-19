@@ -1,0 +1,50 @@
+[
+  {
+    "code": "DB202",
+    "name": "Database Systems",
+    "semester": "2026-S1",
+    "topics": [
+      "Relational Data Model",
+      "Entity-Relationship Modeling",
+      "SQL Fundamentals & Joins",
+      "Subqueries & Views",
+      "Normalization (1NF to BCNF)",
+      "File Organization & Storage",
+      "Query Optimization & Indexing",
+      "Transactions & Concurrency Control",
+      "Database Recovery & Security"
+    ]
+  },
+  {
+    "code": "CS101",
+    "name": "Data Structures & Algorithms",
+    "semester": "2026-S1",
+    "topics": [
+      "Asymptotic Complexity (Big-O)",
+      "Arrays & Linked Lists",
+      "Stacks & Queues",
+      "Recursion & Divide and Conquer",
+      "Hash Tables",
+      "Binary Search Trees",
+      "Heaps & Priority Queues",
+      "Sorting Algorithms",
+      "Graph Traversal (BFS & DFS)",
+      "Dynamic Programming"
+    ]
+  },
+  {
+    "code": "SE301",
+    "name": "Software Engineering",
+    "semester": "2026-S1",
+    "topics": [
+      "Software Development Lifecycles",
+      "Requirements Engineering",
+      "System Architecture & Design Patterns",
+      "Version Control & Code Review",
+      "Unit Testing & Mocking",
+      "Integration & System Testing",
+      "CI/CD & Release Automation",
+      "Maintenance & Technical Debt"
+    ]
+  }
+]

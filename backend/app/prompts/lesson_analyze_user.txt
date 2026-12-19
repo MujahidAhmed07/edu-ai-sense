@@ -1,0 +1,12 @@
+Course: {course_code} - {course_name}
+Course Topics (choose matched_topic ONLY from this exact list or "none"):
+{topics_block}
+
+Visible Page Title: {title}
+Visible Page Text:
+{text}
+
+Verified Research Sources (copy verified_source_urls ONLY from this list):
+{research_block}
+
+Analyze the visible content, perform research synthesis, and return strict JSON.

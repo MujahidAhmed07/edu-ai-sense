@@ -1,0 +1,44 @@
+import React from "react";
+
+export default function Navbar({ user, activeTab, onChangeTab, onLogout }) {
+  return (
+    <header className="topbar">
+      <div className="brand">
+        <div className="brand-badge">EI</div>
+        <span>EduInsight AI</span>
+      </div>
+
+      <nav className="nav-tabs" aria-label="Staff navigation">
+        <button
+          type="button"
+          className={`nav-tab ${activeTab === "dashboard" ? "active" : ""}`}
+          onClick={() => onChangeTab("dashboard")}
+        >
+          Risk Ranking &amp; Topics
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeTab === "upload" ? "active" : ""}`}
+          onClick={() => onChangeTab("upload")}
+        >
+          Upload Marks CSV
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeTab === "settings" ? "active" : ""}`}
+          onClick={() => onChangeTab("settings")}
+        >
+          AI Settings
+        </button>
+      </nav>
+
+      <div className="user-area">
+        <span className="role-pill">{user.role}</span>
+        <span style={{ color: "var(--text-muted)" }}>{user.email}</span>
+        <button type="button" className="btn" onClick={onLogout}>
+          Sign out
+        </button>
+      </div>
+    </header>
+  );
+}

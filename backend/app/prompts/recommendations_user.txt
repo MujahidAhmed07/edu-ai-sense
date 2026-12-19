@@ -1,0 +1,23 @@
+Course: {course_code} - {course_name} ({semester})
+Overall Metrics:
+- Enrolments: {student_count}, Records: {record_count}
+- Average Mark: {average_mark}%, Failure Rate: {failure_rate}%
+- Multi-Semester Trend: {trend_direction} (slope {trend_slope})
+- Content Quality Status: {content_quality_label} ({content_quality_score}/100) — {content_quality_summary}
+
+Existing Course Topics (ordered):
+{topics_block}
+
+Weak Topics (high failure rate or low average):
+{weak_topics_block}
+
+Detected Syllabus Gaps:
+{missing_topics_block}
+
+Verified Research Sources (copy source_url ONLY from this list or use null):
+{research_block}
+
+Prior Staff Rejection Feedback (avoid repeating rejected patterns):
+{rejected_feedback_block}
+
+Generate 3 to 6 evidence-backed curriculum recommendations in strict JSON format.
