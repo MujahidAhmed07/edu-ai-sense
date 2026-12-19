@@ -1,10 +1,9 @@
-"""Nebius Token Factory OpenAI-compatible client wrapper and JSON parser."""
+"""OpenAI-compatible LLM client supporting both Nebius Token Factory and OpenRouter."""
 
 from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 from typing import Any
 
 from openai import OpenAI
@@ -34,22 +33,43 @@ def extract_json_object(raw_text: str) -> dict[str, Any]:
 
     parsed = json.loads(cleaned)
     if not isinstance(parsed, dict):
-        raise ValueError("Expected JSON object from Nebius response.")
+        raise ValueError("Expected JSON object from AI response.")
     return parsed
 
 
+def get_active_provider_name() -> str:
+    """Return active AI provider name ('nebius' or 'openrouter')."""
+    provider, _key, _url, _model = settings.active_ai_config()
+    return provider
+
+
+def has_active_ai_key() -> bool:
+    """Return True if the active AI provider has an API key configured."""
+    _provider, api_key, _url, _model = settings.active_ai_config()
+    return bool(api_key)
+
+
 def call_nebius_chat(system_prompt: str, user_prompt: str) -> str:
-    """Invoke Nebius chat completions API using configured key, base URL, and model."""
-    if not settings.NEBIUS_API_KEY:
-        raise RuntimeError("NEBIUS_API_KEY is not configured.")
+    """Invoke the active OpenAI-compatible AI provider (Nebius or OpenRouter)."""
+    provider, api_key, base_url, model = settings.active_ai_config()
+    if not api_key:
+        raise RuntimeError(f"{provider.upper()} API key is not configured.")
+
+    default_headers: dict[str, str] = {}
+    if provider == "openrouter":
+        default_headers = {
+            "HTTP-Referer": "https://edu-ai-sense.onrender.com",
+            "X-Title": "EduInsight AI",
+        }
 
     client = OpenAI(
-        base_url=settings.NEBIUS_BASE_URL,
-        api_key=settings.NEBIUS_API_KEY,
+        base_url=base_url,
+        api_key=api_key,
+        default_headers=default_headers or None,
         timeout=30.0,
     )
     response = client.chat.completions.create(
-        model=settings.NEBIUS_MODEL,
+        model=model,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
@@ -58,5 +78,5 @@ def call_nebius_chat(system_prompt: str, user_prompt: str) -> str:
     )
     content = response.choices[0].message.content if response.choices else ""
     if not content:
-        raise RuntimeError("Nebius returned an empty completion.")
+        raise RuntimeError(f"{provider} returned an empty completion.")
     return content

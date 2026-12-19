@@ -32,11 +32,15 @@ def client_and_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
     # Prevent tests from modifying backend/.env on disk
     monkeypatch.setattr("app.routers.settings.ENV_PATH", tmp_path / ".env")
+    monkeypatch.setattr(settings, "AI_PROVIDER", "nebius")
     monkeypatch.setattr(settings, "NEBIUS_API_KEY", "")
     monkeypatch.setattr(
         settings, "NEBIUS_BASE_URL", "https://api.tokenfactory.eu-south1.nebius.com/v1/"
     )
     monkeypatch.setattr(settings, "NEBIUS_MODEL", "zai-org/GLM-5.4")
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "")
+    monkeypatch.setattr(settings, "OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1")
+    monkeypatch.setattr(settings, "OPENROUTER_MODEL", "openai/gpt-4o-mini")
 
     def override_get_db():
         db = TestingSessionLocal()
@@ -226,3 +230,56 @@ def test_nebius_mode_drops_unverified_urls_and_missing_evidence(
     add_item = next(r for r in recs if r["type"] == "add")
     # Hallucinated URL stripped cleanly
     assert add_item["source_url"] is None
+
+
+def test_openrouter_settings_and_generation(
+    client_and_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _db = client_and_db
+    token = _login_staff(client)
+    course_ids = _upload_demo(client, token)
+
+    or_key = "sk-or-v1-test-openrouter-9876"
+    saved = client.put(
+        "/settings/ai",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "ai_provider": "openrouter",
+            "openrouter_api_key": or_key,
+            "openrouter_model": "openai/gpt-4o-mini",
+        },
+    )
+    assert saved.status_code == 200
+    s_data = saved.json()
+    assert s_data["active_provider"] == "openrouter"
+    assert s_data["active_configured"] is True
+    assert s_data["openrouter"]["api_key_masked"] == "sk-o••••9876"
+    assert or_key not in json.dumps(s_data)
+
+    monkeypatch.setattr(
+        "app.services.recommendations.search_reference_sources",
+        lambda queries, limit_per_query=1: [],
+    )
+    monkeypatch.setattr(
+        "app.services.recommendations.call_nebius_chat",
+        lambda _sys, _usr: json.dumps(
+            {
+                "recommendations": [
+                    {
+                        "type": "add",
+                        "topic_name": None,
+                        "text": "Add NoSQL document modeling lab.",
+                        "evidence": "Syllabus lacks NoSQL coverage.",
+                        "source_url": None,
+                    }
+                ]
+            }
+        ),
+    )
+
+    resp = client.post(
+        f"/courses/{course_ids['DB202']}/recommendations/generate",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 200
+    assert resp.json()["mode"] == "openrouter"

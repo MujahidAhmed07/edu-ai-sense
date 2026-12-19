@@ -14,6 +14,14 @@ services:
         generateValue: true
       - key: ID_HASH_SALT
         generateValue: true
+      - key: AI_PROVIDER
+        value: openrouter
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_BASE_URL
+        value: https://openrouter.ai/api/v1
+      - key: OPENROUTER_MODEL
+        value: openai/gpt-4o-mini
       - key: NEBIUS_API_KEY
         sync: false
       - key: NEBIUS_BASE_URL

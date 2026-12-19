@@ -12,7 +12,13 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import Course, Lesson, Topic
 from app.services.analytics import compute_weak_topics
-from app.services.nebius_client import call_nebius_chat, extract_json_object, load_prompt
+from app.services.nebius_client import (
+    call_nebius_chat,
+    extract_json_object,
+    get_active_provider_name,
+    has_active_ai_key,
+    load_prompt,
+)
 from app.services.research import search_reference_sources
 from app.services.security import hash_url
 
@@ -280,7 +286,7 @@ def analyze_lesson_content(
     research_notes: list[str] = []
     selected_sources: list[dict[str, str]] = []
 
-    if settings.NEBIUS_API_KEY:
+    if has_active_ai_key():
         try:
             system_prompt = load_prompt("lesson_analyze_system.txt")
             user_template = load_prompt("lesson_analyze_user.txt")
@@ -333,12 +339,12 @@ def analyze_lesson_content(
                 ]
 
             if summary_points:
-                mode = "nebius"
+                mode = get_active_provider_name()
         except Exception:
             mode = "rule_based_fallback"
             summary_points = []
 
-    if mode != "nebius":
+    if mode not in ("nebius", "openrouter"):
         summary_points = _extractive_summary(text)
         matched_topic_raw = hint_topic
         confidence = hint_conf

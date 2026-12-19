@@ -76,6 +76,22 @@ export async function uploadMarksCsv(token, file, mapping) {
   return handleResponse(res);
 }
 
+export async function fetchAISettings(token) {
+  const res = await fetch(`${API_BASE}/settings/ai`, {
+    headers: authHeaders(token),
+  });
+  return handleResponse(res);
+}
+
+export async function saveAISettings(token, payload) {
+  const res = await fetch(`${API_BASE}/settings/ai`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res);
+}
+
 export async function fetchNebiusSettings(token) {
   const res = await fetch(`${API_BASE}/settings/nebius`, {
     headers: authHeaders(token),

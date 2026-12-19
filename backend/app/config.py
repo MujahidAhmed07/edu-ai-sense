@@ -37,6 +37,8 @@ class Settings:
         f"sqlite:///{(BACKEND_DIR / 'eduinsight.db').as_posix()}",
     )
 
+    AI_PROVIDER: str = os.environ.get("AI_PROVIDER", "nebius").lower()
+
     NEBIUS_API_KEY: str = os.environ.get("NEBIUS_API_KEY", "")
     NEBIUS_BASE_URL: str = os.environ.get(
         "NEBIUS_BASE_URL",
@@ -46,6 +48,35 @@ class Settings:
         "NEBIUS_MODEL",
         "zai-org/GLM-5.4",
     )
+
+    OPENROUTER_API_KEY: str = os.environ.get("OPENROUTER_API_KEY", "")
+    OPENROUTER_BASE_URL: str = os.environ.get(
+        "OPENROUTER_BASE_URL",
+        "https://openrouter.ai/api/v1",
+    )
+    OPENROUTER_MODEL: str = os.environ.get(
+        "OPENROUTER_MODEL",
+        "openai/gpt-4o-mini",
+    )
+
+    def active_ai_config(self) -> tuple[str, str, str, str]:
+        """Return (provider, api_key, base_url, model) for the active AI backend."""
+        provider = (self.AI_PROVIDER or "nebius").strip().lower()
+        if provider == "openrouter" or (
+            not self.NEBIUS_API_KEY and self.OPENROUTER_API_KEY
+        ):
+            return (
+                "openrouter",
+                self.OPENROUTER_API_KEY,
+                self.OPENROUTER_BASE_URL,
+                self.OPENROUTER_MODEL,
+            )
+        return (
+            "nebius",
+            self.NEBIUS_API_KEY,
+            self.NEBIUS_BASE_URL,
+            self.NEBIUS_MODEL,
+        )
 
     SECRET_KEY: str = os.environ.get(
         "SECRET_KEY",

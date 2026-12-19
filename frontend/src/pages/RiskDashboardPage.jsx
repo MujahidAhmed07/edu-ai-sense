@@ -401,10 +401,18 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
                     AI Curriculum Recommendations — {riskDetail.code}
                     {recMode && (
                       <span
-                        className={`badge ${recMode === "nebius" ? "badge-low" : "badge-neutral"}`}
+                        className={`badge ${
+                          recMode === "nebius" || recMode === "openrouter"
+                            ? "badge-low"
+                            : "badge-neutral"
+                        }`}
                         style={{ marginLeft: 10 }}
                       >
-                        {recMode === "nebius" ? "Nebius AI + Research" : "Rule-based fallback"}
+                        {recMode === "openrouter"
+                          ? "OpenRouter AI + Research"
+                          : recMode === "nebius"
+                          ? "Nebius AI + Research"
+                          : "Rule-based fallback"}
                       </span>
                     )}
                   </span>

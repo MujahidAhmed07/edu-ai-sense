@@ -9,7 +9,13 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import Course, Recommendation, Topic
 from app.services.analytics import compute_course_risk, compute_weak_topics
-from app.services.nebius_client import call_nebius_chat, extract_json_object, load_prompt
+from app.services.nebius_client import (
+    call_nebius_chat,
+    extract_json_object,
+    get_active_provider_name,
+    has_active_ai_key,
+    load_prompt,
+)
 from app.services.research import search_reference_sources
 
 VALID_REC_TYPES = {"fix", "add", "update", "retire"}
@@ -217,7 +223,7 @@ def generate_course_recommendations(db: Session, course: Course) -> dict[str, An
     ai_error: str | None = None
     candidates: list[dict[str, Any]] = []
 
-    if settings.NEBIUS_API_KEY and risk["record_count"] > 0:
+    if has_active_ai_key() and risk["record_count"] > 0:
         try:
             system_prompt = load_prompt("recommendations_system.txt")
             user_template = load_prompt("recommendations_user.txt")
@@ -283,7 +289,7 @@ def generate_course_recommendations(db: Session, course: Course) -> dict[str, An
                 verified_urls,
             )
             if candidates:
-                mode = "nebius"
+                mode = get_active_provider_name()
         except Exception as exc:
             ai_error = str(exc)
             candidates = []

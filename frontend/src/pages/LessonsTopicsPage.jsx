@@ -91,7 +91,13 @@ export default function LessonsTopicsPage({ token }) {
       setAnalyzeMsg(
         res.cached
           ? `Loaded from cache — Matched: ${res.matched_topic} (${Math.round(res.confidence * 100)}%)`
-          : `Analyzed (${res.mode === "nebius" ? "Nebius AI" : "Rule-based"}) — Matched: ${res.matched_topic} (${Math.round(res.confidence * 100)}%)`
+          : `Analyzed (${
+              res.mode === "openrouter"
+                ? "OpenRouter AI"
+                : res.mode === "nebius"
+                ? "Nebius AI"
+                : "Rule-based"
+            }) — Matched: ${res.matched_topic} (${Math.round(res.confidence * 100)}%)`
       );
       setLessonTitle("");
       setLessonUrl("");
@@ -394,7 +400,11 @@ export default function LessonsTopicsPage({ token }) {
                       <div className="kpi-meta" style={{ marginBottom: 10 }}>
                         Engine:{" "}
                         <strong>
-                          {lesson.mode === "nebius" ? "Nebius AI + Research" : "Rule-based + Research"}
+                          {lesson.mode === "openrouter"
+                            ? "OpenRouter AI + Research"
+                            : lesson.mode === "nebius"
+                            ? "Nebius AI + Research"
+                            : "Rule-based + Research"}
                         </strong>
                       </div>
 

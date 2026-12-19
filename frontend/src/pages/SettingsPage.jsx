@@ -1,11 +1,26 @@
 import React, { useEffect, useState } from "react";
-import { fetchNebiusSettings, saveNebiusSettings } from "../api/client";
+import { fetchAISettings, saveAISettings } from "../api/client";
+
+const OPENROUTER_MODELS = [
+  "openai/gpt-4o-mini",
+  "anthropic/claude-3.5-sonnet",
+  "google/gemini-2.0-flash-001",
+  "deepseek/deepseek-chat-v3-0324",
+  "meta-llama/llama-3.3-70b-instruct:free",
+];
 
 export default function SettingsPage({ token }) {
-  const [statusInfo, setStatusInfo] = useState(null);
-  const [apiKey, setApiKey] = useState("");
-  const [baseUrl, setBaseUrl] = useState("https://api.tokenfactory.eu-south1.nebius.com/v1/");
-  const [model, setModel] = useState("zai-org/GLM-5.4");
+  const [info, setInfo] = useState(null);
+  const [provider, setProvider] = useState("openrouter");
+
+  const [openrouterKey, setOpenrouterKey] = useState("");
+  const [openrouterUrl, setOpenrouterUrl] = useState("https://openrouter.ai/api/v1");
+  const [openrouterModel, setOpenrouterModel] = useState("openai/gpt-4o-mini");
+
+  const [nebiusKey, setNebiusKey] = useState("");
+  const [nebiusUrl, setNebiusUrl] = useState("https://api.tokenfactory.eu-south1.nebius.com/v1/");
+  const [nebiusModel, setNebiusModel] = useState("zai-org/GLM-5.4");
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -15,12 +30,21 @@ export default function SettingsPage({ token }) {
     setLoading(true);
     setError("");
     try {
-      const data = await fetchNebiusSettings(token);
-      setStatusInfo(data);
-      if (data.base_url) setBaseUrl(data.base_url);
-      if (data.model) setModel(data.model);
+      const data = await fetchAISettings(token);
+      setInfo(data);
+      setProvider(data.active_provider || data.ai_provider || "openrouter");
+      if (data.openrouter) {
+        setOpenrouterUrl(data.openrouter.base_url || "https://openrouter.ai/api/v1");
+        setOpenrouterModel(data.openrouter.model || "openai/gpt-4o-mini");
+      }
+      if (data.nebius) {
+        setNebiusUrl(
+          data.nebius.base_url || "https://api.tokenfactory.eu-south1.nebius.com/v1/"
+        );
+        setNebiusModel(data.nebius.model || "zai-org/GLM-5.4");
+      }
     } catch (err) {
-      setError(err.message || "Failed to load Nebius settings.");
+      setError(err.message || "Failed to load AI settings.");
     } finally {
       setLoading(false);
     }
@@ -37,38 +61,45 @@ export default function SettingsPage({ token }) {
     setError("");
     try {
       const payload = {
-        nebius_base_url: baseUrl.trim(),
-        nebius_model: model.trim(),
+        ai_provider: provider,
+        openrouter_base_url: openrouterUrl.trim(),
+        openrouter_model: openrouterModel.trim(),
+        nebius_base_url: nebiusUrl.trim(),
+        nebius_model: nebiusModel.trim(),
       };
-      if (apiKey.trim()) {
-        payload.nebius_api_key = apiKey.trim();
-      }
-      const res = await saveNebiusSettings(token, payload);
-      setStatusInfo(res);
-      setApiKey("");
+      if (openrouterKey.trim()) payload.openrouter_api_key = openrouterKey.trim();
+      if (nebiusKey.trim()) payload.nebius_api_key = nebiusKey.trim();
+
+      const res = await saveAISettings(token, payload);
+      setInfo(res);
+      setOpenrouterKey("");
+      setNebiusKey("");
       setMessage(
-        res.configured
-          ? "Nebius API settings saved. AI recommendations and lesson research will use Nebius."
-          : "Settings saved. No API key configured, so rule-based fallback remains active."
+        res.active_configured
+          ? `Saved! Active provider is ${res.active_provider.toUpperCase()}. Recommendations and lesson research will use it.`
+          : "Settings saved. Active provider has no key set yet, so rule-based fallback remains active."
       );
     } catch (err) {
-      setError(err.message || "Failed to save settings.");
+      setError(err.message || "Failed to save AI settings.");
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleClearKey() {
+  async function handleClearKey(target) {
     setSaving(true);
     setMessage("");
     setError("");
     try {
-      const res = await saveNebiusSettings(token, { clear_api_key: true });
-      setStatusInfo(res);
-      setApiKey("");
-      setMessage("Nebius API key cleared. Rule-based fallback is now active.");
+      const payload =
+        target === "openrouter"
+          ? { clear_openrouter_key: true }
+          : { clear_nebius_key: true };
+      const res = await saveAISettings(token, payload);
+      setInfo(res);
+      setMessage(`Cleared ${target} API key.`);
     } catch (err) {
-      setError(err.message || "Failed to clear API key.");
+      setError(err.message || "Failed to clear key.");
     } finally {
       setSaving(false);
     }
@@ -78,9 +109,9 @@ export default function SettingsPage({ token }) {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">AI &amp; Nebius Settings</h1>
+          <h1 className="page-title">AI Provider Settings (OpenRouter &amp; Nebius)</h1>
           <p className="page-subtitle">
-            Configure your Nebius Token Factory API key, endpoint, and model. Stored in backend environment config and never exposed in responses.
+            Choose between OpenRouter or Nebius Token Factory for AI recommendations and browser lesson research. Keys are masked and never returned in responses.
           </p>
         </div>
       </div>
@@ -88,90 +119,220 @@ export default function SettingsPage({ token }) {
       {error && <div className="alert alert-error">{error}</div>}
       {message && <div className="alert alert-success">{message}</div>}
 
-      <div className="card" style={{ maxWidth: 680 }}>
-        <h2 className="section-title">
-          <span>Nebius Token Factory Configuration</span>
-          {statusInfo && (
-            <span className={`badge ${statusInfo.configured ? "badge-low" : "badge-medium"}`}>
-              {statusInfo.configured
-                ? `Configured (${statusInfo.api_key_masked})`
-                : "Not Configured (Fallback Mode)"}
-            </span>
-          )}
-        </h2>
+      {loading ? (
+        <div className="card">Loading AI settings...</div>
+      ) : (
+        <form onSubmit={handleSave}>
+          <div className="card" style={{ marginBottom: 20 }}>
+            <h2 className="section-title">
+              <span>Active AI Provider</span>
+              {info && (
+                <span className={`badge ${info.active_configured ? "badge-low" : "badge-medium"}`}>
+                  {info.active_configured
+                    ? `Active: ${info.active_provider.toUpperCase()}`
+                    : "No Active Key (Fallback Mode)"}
+                </span>
+              )}
+            </h2>
 
-        {loading ? (
-          <p className="page-subtitle">Loading current configuration...</p>
-        ) : (
-          <form onSubmit={handleSave}>
-            <div className="form-group">
-              <label className="form-label" htmlFor="nebius-key">
-                Nebius API Key (<code>NEBIUS_API_KEY</code>)
-              </label>
-              <input
-                id="nebius-key"
-                type="password"
-                className="input"
-                placeholder={
-                  statusInfo?.configured
-                    ? `Current key: ${statusInfo.api_key_masked} (enter new key to replace)`
-                    : "Paste your Nebius API key here"
-                }
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                autoComplete="off"
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="nebius-url">
-                Nebius Base URL
-              </label>
-              <input
-                id="nebius-url"
-                type="url"
-                className="input"
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="nebius-model">
-                Model ID
-              </label>
-              <input
-                id="nebius-model"
-                type="text"
-                className="input"
-                value={model}
-                onChange={(e) => setModel(e.target.value)}
-                required
-              />
-            </div>
-
-            <div style={{ display: "flex", gap: 10, justifyContent: "space-between", marginTop: 18 }}>
-              <div>
-                {statusInfo?.configured && (
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={handleClearKey}
-                    disabled={saving}
-                  >
-                    Clear API Key
-                  </button>
-                )}
-              </div>
-              <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? "Saving..." : "Save Nebius Settings"}
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className={`btn ${provider === "openrouter" ? "btn-primary" : ""}`}
+                onClick={() => setProvider("openrouter")}
+              >
+                OpenRouter API
+              </button>
+              <button
+                type="button"
+                className={`btn ${provider === "nebius" ? "btn-primary" : ""}`}
+                onClick={() => setProvider("nebius")}
+              >
+                Nebius Token Factory
               </button>
             </div>
-          </form>
-        )}
-      </div>
+          </div>
+
+          <div className="grid-2" style={{ marginTop: 0 }}>
+            {/* OpenRouter Card */}
+            <div
+              className="card"
+              style={{
+                borderColor: provider === "openrouter" ? "var(--primary)" : "var(--border)",
+              }}
+            >
+              <h2 className="section-title">
+                <span>OpenRouter Configuration</span>
+                <span
+                  className={`badge ${
+                    info?.openrouter?.configured ? "badge-low" : "badge-neutral"
+                  }`}
+                >
+                  {info?.openrouter?.configured
+                    ? `Key: ${info.openrouter.api_key_masked}`
+                    : "Not configured"}
+                </span>
+              </h2>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="or-key">
+                  OpenRouter API Key (<code>OPENROUTER_API_KEY</code>)
+                </label>
+                <input
+                  id="or-key"
+                  type="password"
+                  className="input"
+                  placeholder={
+                    info?.openrouter?.configured
+                      ? `Saved (${info.openrouter.api_key_masked}) — paste to replace`
+                      : "sk-or-v1-..."
+                  }
+                  value={openrouterKey}
+                  onChange={(e) => setOpenrouterKey(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="or-url">
+                  OpenRouter Base URL
+                </label>
+                <input
+                  id="or-url"
+                  type="url"
+                  className="input"
+                  value={openrouterUrl}
+                  onChange={(e) => setOpenrouterUrl(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="or-model">
+                  OpenRouter Model ID
+                </label>
+                <input
+                  id="or-model"
+                  type="text"
+                  className="input"
+                  value={openrouterModel}
+                  onChange={(e) => setOpenrouterModel(e.target.value)}
+                  required
+                />
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                  {OPENROUTER_MODELS.map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className="badge badge-neutral"
+                      style={{ cursor: "pointer", border: "none", padding: "4px 8px" }}
+                      onClick={() => setOpenrouterModel(m)}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {info?.openrouter?.configured && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => handleClearKey("openrouter")}
+                  disabled={saving}
+                >
+                  Clear OpenRouter Key
+                </button>
+              )}
+            </div>
+
+            {/* Nebius Card */}
+            <div
+              className="card"
+              style={{
+                borderColor: provider === "nebius" ? "var(--primary)" : "var(--border)",
+              }}
+            >
+              <h2 className="section-title">
+                <span>Nebius Configuration</span>
+                <span
+                  className={`badge ${
+                    info?.nebius?.configured ? "badge-low" : "badge-neutral"
+                  }`}
+                >
+                  {info?.nebius?.configured
+                    ? `Key: ${info.nebius.api_key_masked}`
+                    : "Not configured"}
+                </span>
+              </h2>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="nb-key">
+                  Nebius API Key (<code>NEBIUS_API_KEY</code>)
+                </label>
+                <input
+                  id="nb-key"
+                  type="password"
+                  className="input"
+                  placeholder={
+                    info?.nebius?.configured
+                      ? `Saved (${info.nebius.api_key_masked}) — paste to replace`
+                      : "Paste your Nebius API key"
+                  }
+                  value={nebiusKey}
+                  onChange={(e) => setNebiusKey(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="nb-url">
+                  Nebius Base URL
+                </label>
+                <input
+                  id="nb-url"
+                  type="url"
+                  className="input"
+                  value={nebiusUrl}
+                  onChange={(e) => setNebiusUrl(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="nb-model">
+                  Nebius Model ID
+                </label>
+                <input
+                  id="nb-model"
+                  type="text"
+                  className="input"
+                  value={nebiusModel}
+                  onChange={(e) => setNebiusModel(e.target.value)}
+                  required
+                />
+              </div>
+
+              {info?.nebius?.configured && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => handleClearKey("nebius")}
+                  disabled={saving}
+                >
+                  Clear Nebius Key
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div style={{ marginTop: 18, display: "flex", justifyContent: "flex-end" }}>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? "Saving..." : `Save Settings (Use ${provider === "openrouter" ? "OpenRouter" : "Nebius"})`}
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }
-
