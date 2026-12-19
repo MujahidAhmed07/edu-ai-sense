@@ -136,9 +136,9 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Staff Subject Risk Ranking</h1>
+          <h1 className="page-title">Curriculum Overview</h1>
           <p className="page-subtitle">
-            Courses ranked by failure rate, average mark, and multi-semester trend. All student IDs are anonymised.
+            Subject risk, weak topics, and syllabus currency with anonymised student records.
           </p>
         </div>
         <div style={{ display: "flex", gap: 10 }}>
@@ -284,9 +284,14 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
                     style={{
                       cursor: "pointer",
                       borderColor:
-                        course.course_id === selectedId ? "var(--primary)" : "var(--border)",
+                        course.course_id === selectedId
+                          ? "rgba(55, 48, 163, 0.25)"
+                          : "var(--border)",
                       background:
-                        course.course_id === selectedId ? "var(--primary-soft)" : "var(--surface-muted)",
+                        course.course_id === selectedId
+                          ? "var(--primary-soft)"
+                          : "rgba(244, 242, 237, 0.5)",
+                      boxShadow: "none",
                     }}
                     onClick={() => setSelectedId(course.course_id)}
                   >
@@ -335,37 +340,37 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
                     : "Local DB Tracking (Configure Supabase in AI Settings)"}
                 </span>
               </h2>
-              <div className="kpi-grid" style={{ marginBottom: 16 }}>
-                <div className="card" style={{ background: "var(--surface-muted)" }}>
-                  <div className="kpi-label">Total Staff / Extension Analyses</div>
+              <div className="kpi-grid" style={{ marginBottom: 18 }}>
+                <div className="card" style={{ background: "rgba(244, 242, 237, 0.55)", boxShadow: "none" }}>
+                  <div className="kpi-label">Total Analyses</div>
                   <div className="kpi-value">{lessonAnalytics.total_analyses}</div>
                   <div className="kpi-meta">
-                    Extension: {lessonAnalytics.by_source?.extension || 0} • Web:{" "}
+                    Extension {lessonAnalytics.by_source?.extension || 0} • Web{" "}
                     {lessonAnalytics.by_source?.web || 0}
                   </div>
                 </div>
-                <div className="card" style={{ background: "var(--danger-soft)", borderColor: "#fecaca" }}>
+                <div className="card" style={{ background: "var(--danger-soft)", borderColor: "rgba(185, 28, 28, 0.1)", boxShadow: "none" }}>
                   <div className="kpi-label" style={{ color: "var(--danger)" }}>
-                    Fake / Placeholder Content
+                    Fake / Placeholder
                   </div>
                   <div className="kpi-value" style={{ color: "var(--danger)" }}>
                     {lessonAnalytics.fake_count}
                   </div>
-                  <div className="kpi-meta">Lorem ipsum, filler &amp; gibberish flagged</div>
+                  <div className="kpi-meta">Filler &amp; gibberish</div>
                 </div>
-                <div className="card" style={{ background: "var(--warning-soft)", borderColor: "#fde68a" }}>
+                <div className="card" style={{ background: "var(--warning-soft)", borderColor: "rgba(180, 83, 9, 0.1)", boxShadow: "none" }}>
                   <div className="kpi-label" style={{ color: "var(--warning)" }}>
-                    Abandoned / Outdated Content
+                    Outdated / Abandoned
                   </div>
                   <div className="kpi-value" style={{ color: "var(--warning)" }}>
                     {lessonAnalytics.abandoned_count}
                   </div>
-                  <div className="kpi-meta">Flagged outdated during investigation</div>
+                  <div className="kpi-meta">Needs syllabus update</div>
                 </div>
-                <div className="card" style={{ background: "var(--surface-muted)" }}>
-                  <div className="kpi-label">Useless / Unmatched Content</div>
+                <div className="card" style={{ background: "rgba(244, 242, 237, 0.55)", boxShadow: "none" }}>
+                  <div className="kpi-label">Unmatched Content</div>
                   <div className="kpi-value">{lessonAnalytics.useless_count}</div>
-                  <div className="kpi-meta">Off-topic or &lt; 60% syllabus confidence</div>
+                  <div className="kpi-meta">Off-topic (&lt;60% match)</div>
                 </div>
               </div>
 
@@ -376,14 +381,14 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
                       <tr>
                         <th>Page / Lesson</th>
                         <th>Source</th>
-                        <th>Detected Course / Topic</th>
-                        <th>Classification</th>
-                        <th>Reason</th>
-                        <th>Supabase</th>
+                        <th>Course / Topic</th>
+                        <th>Status</th>
+                        <th>Note</th>
+                        <th>Sync</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {lessonAnalytics.recent_events.slice(0, 10).map((ev) => (
+                      {lessonAnalytics.recent_events.slice(0, 6).map((ev) => (
                         <tr key={ev.id}>
                           <td>
                             <strong>{ev.title}</strong>

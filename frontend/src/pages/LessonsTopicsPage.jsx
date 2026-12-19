@@ -147,15 +147,14 @@ export default function LessonsTopicsPage({ token }) {
       {error && <div className="alert alert-error">{error}</div>}
       {analyzeMsg && <div className="alert alert-success">{analyzeMsg}</div>}
 
-      <div className="card" style={{ marginBottom: 20, display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 14 }}>
+      <div className="card" style={{ marginBottom: 24, display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 14 }}>
         <div>
           <strong>EDU AI Sense Chrome Extension</strong>
-          <div className="kpi-meta" style={{ marginTop: 2 }}>
-            Download the extension <code>.zip</code>, unzip it, and load unpacked in{" "}
-            <code>chrome://extensions</code> (Developer mode) to analyze any lesson page with OpenRouter AI.
+          <div className="kpi-meta" style={{ marginTop: 3 }}>
+            Inspect any lesson page in Chrome with automatic course detection and AI audit.
           </div>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
           <a
             href={DEMO_LESSON_URL}
             target="_blank"
@@ -163,7 +162,7 @@ export default function LessonsTopicsPage({ token }) {
             className="btn"
             style={{ textDecoration: "none" }}
           >
-            Open Live Demo Lesson ↗
+            Live Demo ↗
           </a>
           <a
             href={EXTENSION_DOWNLOAD_URL}
@@ -171,7 +170,7 @@ export default function LessonsTopicsPage({ token }) {
             className="btn btn-primary"
             style={{ textDecoration: "none" }}
           >
-            ↓ Download Extension (.zip)
+            ↓ Extension (.zip)
           </a>
         </div>
       </div>
@@ -193,9 +192,10 @@ export default function LessonsTopicsPage({ token }) {
                   onClick={() => setSelectedId(course.course_id)}
                   className="btn"
                   style={{
-                    borderColor: active ? "var(--primary)" : "var(--border)",
+                    borderColor: active ? "rgba(55, 48, 163, 0.22)" : "var(--border)",
                     background: active ? "var(--primary-soft)" : "var(--surface)",
                     color: active ? "var(--primary)" : "var(--text)",
+                    borderRadius: 999,
                   }}
                 >
                   <span>
@@ -324,85 +324,64 @@ export default function LessonsTopicsPage({ token }) {
             ];
 
             return (
-              <div className="card" style={{ marginBottom: 22 }}>
+              <div className="card" style={{ marginBottom: 24 }}>
                 <h2 className="section-title">
                   <span>Teacher Content Audit — {riskDetail?.code}</span>
-                  <span className="kpi-meta">Verify un-used, weak, and outdated material at a glance</span>
+                  <span className="kpi-meta">Un-used, weak &amp; outdated signals</span>
                 </h2>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-                    gap: 14,
-                  }}
-                >
-                  <div
-                    style={{
-                      background: "#f8fafc",
-                      border: "1px solid #cbd5e1",
-                      borderLeft: "4px solid #64748b",
-                      borderRadius: 10,
-                      padding: 14,
-                    }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-                      <strong>Un-Used Content</strong>
+                <div className="audit-grid-3">
+                  <div className="audit-card audit-card-unused">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                      <span style={{ fontWeight: 600, fontSize: "0.92rem" }}>
+                        <span className="status-dot" style={{ background: "#64748b" }} />
+                        Un-Used Content
+                      </span>
                       <span className="badge badge-neutral">{unusedItems.length}</span>
                     </div>
                     {unusedItems.length === 0 ? (
                       <div className="kpi-meta">All syllabus topics have lesson coverage.</div>
                     ) : (
-                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.86rem" }}>
-                        {unusedItems.slice(0, 6).map((item, idx) => (
-                          <li key={idx} style={{ marginBottom: 4 }}>{item}</li>
+                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.86rem", color: "var(--text-muted)" }}>
+                        {unusedItems.slice(0, 4).map((item, idx) => (
+                          <li key={idx} style={{ marginBottom: 6 }}>{item}</li>
                         ))}
                       </ul>
                     )}
                   </div>
 
-                  <div
-                    style={{
-                      background: "#fffbeb",
-                      border: "1px solid #fde68a",
-                      borderLeft: "4px solid #d97706",
-                      borderRadius: 10,
-                      padding: 14,
-                    }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-                      <strong style={{ color: "#92400e" }}>Needs Improvement Content</strong>
+                  <div className="audit-card audit-card-improve">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                      <span style={{ fontWeight: 600, fontSize: "0.92rem", color: "var(--warning)" }}>
+                        <span className="status-dot" style={{ background: "var(--warning)" }} />
+                        Needs Improvement
+                      </span>
                       <span className="badge badge-medium">{improveItems.length}</span>
                     </div>
                     {improveItems.length === 0 ? (
                       <div className="kpi-meta">No weak topics or unclear lessons flagged.</div>
                     ) : (
                       <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.86rem", color: "#78350f" }}>
-                        {improveItems.slice(0, 6).map((item, idx) => (
-                          <li key={idx} style={{ marginBottom: 4 }}>{item}</li>
+                        {improveItems.slice(0, 4).map((item, idx) => (
+                          <li key={idx} style={{ marginBottom: 6 }}>{item}</li>
                         ))}
                       </ul>
                     )}
                   </div>
 
-                  <div
-                    style={{
-                      background: "#fef2f2",
-                      border: "1px solid #fecaca",
-                      borderLeft: "4px solid #dc2626",
-                      borderRadius: 10,
-                      padding: 14,
-                    }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-                      <strong style={{ color: "#991b1b" }}>Outdated Content</strong>
+                  <div className="audit-card audit-card-outdated">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                      <span style={{ fontWeight: 600, fontSize: "0.92rem", color: "var(--danger)" }}>
+                        <span className="status-dot" style={{ background: "var(--danger)" }} />
+                        Outdated Content
+                      </span>
                       <span className="badge badge-high">{outdatedItems.length}</span>
                     </div>
                     {outdatedItems.length === 0 ? (
-                      <div className="kpi-meta">No outdated topics or placeholder junk detected.</div>
+                      <div className="kpi-meta">No outdated topics or placeholder text found.</div>
                     ) : (
-                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.86rem", color: "#991b1b" }}>
-                        {outdatedItems.slice(0, 6).map((item, idx) => (
-                          <li key={idx} style={{ marginBottom: 4 }}>{item}</li>
+                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.86rem", color: "var(--danger)" }}>
+                        {outdatedItems.slice(0, 4).map((item, idx) => (
+                          <li key={idx} style={{ marginBottom: 6 }}>{item}</li>
                         ))}
                       </ul>
                     )}

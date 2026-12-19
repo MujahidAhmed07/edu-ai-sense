@@ -48,64 +48,63 @@ export default function UpcomingFeaturesPage() {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Upcoming Features — Curriculum GPS</h1>
+          <h1 className="page-title">Curriculum GPS Roadmap</h1>
           <p className="page-subtitle">
-            Planned roadmap transforming student struggle signals into root-cause curriculum decisions and employability impact simulations.
+            Connecting student struggle signals to root causes, employability skills, and simulated interventions.
           </p>
         </div>
-        <span className="badge badge-medium" style={{ fontSize: "0.82rem", padding: "6px 12px" }}>
-          Upcoming Roadmap Preview
+        <span className="badge badge-medium" style={{ fontSize: "0.8rem", padding: "6px 12px" }}>
+          Roadmap Preview
         </span>
       </div>
 
       {/* Big Idea Hero */}
-      <div className="card" style={{ marginBottom: 20, borderColor: "#bfdbfe", background: "var(--primary-soft)" }}>
+      <div className="card" style={{ marginBottom: 22, background: "var(--primary-soft)", borderColor: "rgba(55, 48, 163, 0.12)" }}>
         <h2 className="section-title" style={{ color: "var(--primary)" }}>
-          <span>The Big Idea: EduInsight AI as a Curriculum GPS</span>
+          <span>Curriculum GPS</span>
         </h2>
-        <p style={{ marginTop: 0, marginBottom: 14 }}>
-          Just as a GPS does more than show a map, EduInsight AI does more than display marks. It identifies where students are getting stuck, traces the likely root cause, measures the impact on job-ready skills, and recommends the best route to improve the curriculum.
+        <p style={{ marginTop: 0, marginBottom: 18, color: "var(--text-muted)", maxWidth: "68ch" }}>
+          Pinpoints where students get stuck, traces prerequisite gaps, checks job-skill impact, and recommends the highest-value curriculum update.
         </p>
         <div className="kpi-grid" style={{ marginBottom: 0 }}>
-          <div className="card">
-            <div className="kpi-label">Step 1</div>
-            <div style={{ fontWeight: 700, marginTop: 4 }}>Student struggles with a topic</div>
+          <div className="card" style={{ boxShadow: "none" }}>
+            <div className="kpi-label">01</div>
+            <div style={{ fontWeight: 600, marginTop: 6 }}>Spot topic struggle</div>
           </div>
-          <div className="card">
-            <div className="kpi-label">Step 2</div>
-            <div style={{ fontWeight: 700, marginTop: 4 }}>AI finds the likely root cause</div>
+          <div className="card" style={{ boxShadow: "none" }}>
+            <div className="kpi-label">02</div>
+            <div style={{ fontWeight: 600, marginTop: 6 }}>Trace root cause</div>
           </div>
-          <div className="card">
-            <div className="kpi-label">Step 3</div>
-            <div style={{ fontWeight: 700, marginTop: 4 }}>AI checks impact on job skills</div>
+          <div className="card" style={{ boxShadow: "none" }}>
+            <div className="kpi-label">03</div>
+            <div style={{ fontWeight: 600, marginTop: 6 }}>Map job-skill impact</div>
           </div>
-          <div className="card">
-            <div className="kpi-label">Step 4</div>
-            <div style={{ fontWeight: 700, marginTop: 4 }}>University receives prioritised action</div>
+          <div className="card" style={{ boxShadow: "none" }}>
+            <div className="kpi-label">04</div>
+            <div style={{ fontWeight: 600, marginTop: 6 }}>Prioritise action</div>
           </div>
         </div>
       </div>
 
       {/* Normal System vs EduInsight AI */}
-      <div className="grid-2" style={{ marginTop: 0, marginBottom: 20 }}>
+      <div className="grid-2" style={{ marginTop: 0, marginBottom: 22 }}>
         <div className="card">
           <h2 className="section-title">
-            <span>What a Normal System Says</span>
-            <span className="badge badge-neutral">Static Symptom</span>
+            <span>Standard Dashboard</span>
+            <span className="badge badge-neutral">Symptom only</span>
           </h2>
-          <p style={{ margin: 0, fontSize: "1rem", color: "var(--text-muted)" }}>
+          <p style={{ margin: 0, fontSize: "0.98rem", color: "var(--text-muted)" }}>
             &ldquo;Students are weak in SQL Joins.&rdquo;
           </p>
         </div>
-        <div className="card" style={{ borderColor: "#a7f3d0", background: "var(--success-soft)" }}>
+        <div className="card" style={{ background: "var(--success-soft)", borderColor: "rgba(4, 120, 87, 0.14)" }}>
           <h2 className="section-title">
-            <span>What EduInsight AI Will Say</span>
-            <span className="badge badge-low">Connected Evidence</span>
+            <span>EduInsight Curriculum GPS</span>
+            <span className="badge badge-low">Root cause</span>
           </h2>
-          <p style={{ margin: 0, fontSize: "0.96rem", color: "#065f46" }}>
-            &ldquo;Students are weak in SQL Joins because an earlier foundation,{" "}
-            <strong>Relational Data Models</strong>, was not mastered. This also makes{" "}
-            <strong>Cloud Database</strong> skills harder to learn. The highest-priority improvement is a practical relational-model lab before SQL, followed by a cloud-database project.&rdquo;
+          <p style={{ margin: 0, fontSize: "0.94rem", color: "#064e3b" }}>
+            &ldquo;Weakness in SQL Joins stems from <strong>Relational Data Models</strong>, slowing{" "}
+            <strong>Cloud Database</strong> readiness. Add a prerequisite practice lab first.&rdquo;
           </p>
         </div>
       </div>

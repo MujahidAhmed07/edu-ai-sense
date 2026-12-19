@@ -182,7 +182,10 @@ export default function SettingsPage({ token }) {
             <div
               className="card"
               style={{
-                borderColor: provider === "openrouter" ? "var(--primary)" : "var(--border)",
+                borderColor:
+                  provider === "openrouter" ? "rgba(55, 48, 163, 0.24)" : "var(--border)",
+                background:
+                  provider === "openrouter" ? "rgba(255, 255, 255, 0.96)" : "var(--surface)",
               }}
             >
               <h2 className="section-title">
@@ -274,7 +277,10 @@ export default function SettingsPage({ token }) {
             <div
               className="card"
               style={{
-                borderColor: provider === "nebius" ? "var(--primary)" : "var(--border)",
+                borderColor:
+                  provider === "nebius" ? "rgba(55, 48, 163, 0.24)" : "var(--border)",
+                background:
+                  provider === "nebius" ? "rgba(255, 255, 255, 0.96)" : "var(--surface)",
               }}
             >
               <h2 className="section-title">
