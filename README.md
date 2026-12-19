@@ -38,3 +38,23 @@ You can configure `NEBIUS_API_KEY` in `backend/.env` or directly in the **AI Set
 cd backend
 .\.venv\Scripts\python.exe -m pytest -v
 ```
+
+## Deploy on Render
+
+### Option A: One-Click Blueprint (Backend API + React UI)
+This repository includes [`render.yaml`](./render.yaml) to deploy both services on Render's free tier:
+
+1. Open [Render Dashboard](https://dashboard.render.com/) and click **New +** -> **Blueprint**.
+2. Connect the GitHub repository `MujahidAhmed07/EduAiSense` (branch `main`).
+3. When prompted for `NEBIUS_API_KEY`, paste your key (or leave blank to use rule-based fallback and configure it later in the UI **AI Settings** tab).
+4. Click **Apply** — Render will deploy:
+   - `eduinsight-api` (FastAPI backend on Python 3.11, auto-seeded with the demo dataset)
+   - `eduinsight-ui` (Vite React Staff CRM wired automatically to `eduinsight-api`)
+
+### Option B: Manual Web Service (Backend Only)
+- **Root Directory**: `backend`
+- **Build Command**: `pip install --upgrade pip && pip install -r requirements.txt`
+- **Start Command**: `python ../data/generate_demo_data.py --seed-db && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Health Check Path**: `/health`
+- **Environment Variables**: `PYTHON_VERSION=3.11.11`, `SECRET_KEY`, `ID_HASH_SALT`, `NEBIUS_API_KEY` (optional), `NEBIUS_BASE_URL=https://api.tokenfactory.eu-south1.nebius.com/v1/`, `NEBIUS_MODEL=zai-org/GLM-5.4`
+
