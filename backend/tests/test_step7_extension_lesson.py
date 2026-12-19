@@ -476,3 +476,9 @@ def test_teacher_audit_sections_returned_for_lesson(
     assert any("NoSQL" in item for item in audit["outdated_content"])
     assert any("placeholder" in item.lower() or "lorem" in item.lower() for item in audit["unused_content"])
     assert len(audit["needs_improvement"]) >= 1
+    agent_update = data.get("agent_update")
+    assert agent_update is not None
+    assert agent_update["needs_update"] is True
+    assert agent_update["priority"] == "high"
+    assert len(agent_update["remove_snippets"]) >= 1
+    assert len(agent_update["additions"]) >= 1

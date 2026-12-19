@@ -274,6 +274,62 @@ def _build_teacher_audit(
     }
 
 
+def _build_agent_update(
+    *,
+    teacher_audit: dict[str, list[str]],
+    content_check: dict[str, str] | None,
+    junk_alert: dict[str, Any] | None,
+    research_notes: list[str],
+    sources: list[dict[str, str]],
+) -> dict[str, Any]:
+    """Build structured page-update guidance when the Agent detects fixes are needed."""
+    remove_snippets: list[str] = []
+    if junk_alert and junk_alert.get("detected"):
+        remove_snippets = [str(s) for s in (junk_alert.get("snippets") or []) if str(s).strip()]
+
+    additions: list[str] = []
+    for item in teacher_audit.get("outdated_content") or []:
+        if item not in additions:
+            additions.append(item)
+    for item in teacher_audit.get("needs_improvement") or []:
+        if item not in additions and len(additions) < 3:
+            additions.append(item)
+    for note in research_notes or []:
+        clean = str(note).strip()
+        if clean and clean not in additions and len(additions) < 4:
+            additions.append(clean)
+
+    status = (content_check or {}).get("status", "up_to_date")
+    has_outdated = bool(teacher_audit.get("outdated_content")) or status == "outdated"
+    has_improvement = bool(teacher_audit.get("needs_improvement")) or status == "needs_update"
+    needs_update = bool(remove_snippets or has_outdated or has_improvement)
+
+    if remove_snippets or has_outdated:
+        priority = "high"
+    elif has_improvement:
+        priority = "medium"
+    else:
+        priority = "none"
+
+    if remove_snippets:
+        reason = "Agent detected placeholder/junk text and recommends cleaning & updating this lesson."
+    elif has_outdated:
+        reason = "Agent detected outdated syllabus coverage and added modern context."
+    elif has_improvement:
+        reason = "Agent identified weak-topic gaps and prepared targeted study reinforcements."
+    else:
+        reason = "Lesson content is aligned and up to date."
+
+    return {
+        "needs_update": needs_update,
+        "priority": priority,
+        "reason": reason,
+        "remove_snippets": remove_snippets[:5],
+        "additions": additions[:4] if needs_update else [],
+        "reference_links": (sources or [])[:3] if needs_update else [],
+    }
+
+
 def serialize_lesson(
     lesson: Lesson,
     course: Course,
@@ -547,6 +603,25 @@ def analyze_lesson_content(
             matched_name = (
                 cached_topic.name if topic_confirmed and cached_topic else "Topic not confirmed"
             )
+            cached_junk = cached_payload.get("junk_alert") or detect_junk_content(text)
+            cached_check = cached_payload.get("content_check")
+            cached_audit = cached_payload.get("teacher_audit") or _build_teacher_audit(
+                db,
+                course=course,
+                topic_name=cached_topic.name if topic_confirmed and cached_topic else None,
+                topic_confirmed=topic_confirmed,
+                junk_alert=cached_junk,
+                content_check=cached_check,
+            )
+            cached_notes = cached_payload.get("research_notes", [])
+            cached_sources = cached_payload.get("sources", [])
+            cached_agent_update = cached_payload.get("agent_update") or _build_agent_update(
+                teacher_audit=cached_audit,
+                content_check=cached_check,
+                junk_alert=cached_junk,
+                research_notes=cached_notes,
+                sources=cached_sources,
+            )
             return {
                 "course_id": course.id,
                 "course_code": course.code,
@@ -559,19 +634,12 @@ def analyze_lesson_content(
                 "matched_topic": matched_name,
                 "topic_confirmed": topic_confirmed,
                 "confidence": round(float(cached_lesson.confidence), 2),
-                "content_check": cached_payload.get("content_check"),
-                "junk_alert": cached_payload.get("junk_alert") or detect_junk_content(text),
-                "teacher_audit": cached_payload.get("teacher_audit")
-                or _build_teacher_audit(
-                    db,
-                    course=course,
-                    topic_name=cached_topic.name if topic_confirmed and cached_topic else None,
-                    topic_confirmed=topic_confirmed,
-                    junk_alert=cached_payload.get("junk_alert") or detect_junk_content(text),
-                    content_check=cached_payload.get("content_check"),
-                ),
-                "research_notes": cached_payload.get("research_notes", []),
-                "sources": cached_payload.get("sources", []),
+                "content_check": cached_check,
+                "junk_alert": cached_junk,
+                "teacher_audit": cached_audit,
+                "agent_update": cached_agent_update,
+                "research_notes": cached_notes,
+                "sources": cached_sources,
                 "weak_topic_note": _build_weak_topic_note(
                     db, course, cached_topic.name if topic_confirmed and cached_topic else None
                 ),
@@ -702,6 +770,13 @@ def analyze_lesson_content(
         junk_alert=junk_alert,
         content_check=content_check,
     )
+    agent_update = _build_agent_update(
+        teacher_audit=teacher_audit,
+        content_check=content_check,
+        junk_alert=junk_alert,
+        research_notes=research_notes,
+        sources=selected_sources,
+    )
 
     research_json = json.dumps(
         {
@@ -709,6 +784,7 @@ def analyze_lesson_content(
             "content_check": content_check,
             "junk_alert": junk_alert,
             "teacher_audit": teacher_audit,
+            "agent_update": agent_update,
             "research_notes": research_notes,
             "sources": selected_sources,
         }
@@ -749,6 +825,7 @@ def analyze_lesson_content(
         "content_check": content_check,
         "junk_alert": junk_alert,
         "teacher_audit": teacher_audit,
+        "agent_update": agent_update,
         "research_notes": research_notes,
         "sources": selected_sources,
         "weak_topic_note": _build_weak_topic_note(
@@ -817,6 +894,25 @@ def analyze_lesson_auto(
             except ValueError:
                 summary_list = [cached_lesson.summary]
 
+            cached_junk = cached_payload.get("junk_alert") or detect_junk_content(text)
+            cached_check = cached_payload.get("content_check")
+            cached_audit = cached_payload.get("teacher_audit") or _build_teacher_audit(
+                db,
+                course=course,
+                topic_name=cached_topic.name if topic_confirmed and cached_topic else None,
+                topic_confirmed=topic_confirmed,
+                junk_alert=cached_junk,
+                content_check=cached_check,
+            )
+            cached_notes = cached_payload.get("research_notes", [])
+            cached_sources = cached_payload.get("sources", [])
+            cached_agent_update = cached_payload.get("agent_update") or _build_agent_update(
+                teacher_audit=cached_audit,
+                content_check=cached_check,
+                junk_alert=cached_junk,
+                research_notes=cached_notes,
+                sources=cached_sources,
+            )
             return {
                 "course_id": course.id if course else None,
                 "course_code": course.code if course else None,
@@ -831,19 +927,12 @@ def analyze_lesson_auto(
                 ),
                 "topic_confirmed": topic_confirmed,
                 "confidence": round(float(cached_lesson.confidence), 2),
-                "content_check": cached_payload.get("content_check"),
-                "junk_alert": cached_payload.get("junk_alert") or detect_junk_content(text),
-                "teacher_audit": cached_payload.get("teacher_audit")
-                or _build_teacher_audit(
-                    db,
-                    course=course,
-                    topic_name=cached_topic.name if topic_confirmed and cached_topic else None,
-                    topic_confirmed=topic_confirmed,
-                    junk_alert=cached_payload.get("junk_alert") or detect_junk_content(text),
-                    content_check=cached_payload.get("content_check"),
-                ),
-                "research_notes": cached_payload.get("research_notes", []),
-                "sources": cached_payload.get("sources", []),
+                "content_check": cached_check,
+                "junk_alert": cached_junk,
+                "teacher_audit": cached_audit,
+                "agent_update": cached_agent_update,
+                "research_notes": cached_notes,
+                "sources": cached_sources,
                 "weak_topic_note": (
                     _build_weak_topic_note(
                         db,
@@ -1012,6 +1101,13 @@ def analyze_lesson_auto(
         junk_alert=junk_alert,
         content_check=content_check,
     )
+    agent_update = _build_agent_update(
+        teacher_audit=teacher_audit,
+        content_check=content_check,
+        junk_alert=junk_alert,
+        research_notes=research_notes,
+        sources=selected_sources,
+    )
 
     research_json = json.dumps(
         {
@@ -1019,6 +1115,7 @@ def analyze_lesson_auto(
             "content_check": content_check,
             "junk_alert": junk_alert,
             "teacher_audit": teacher_audit,
+            "agent_update": agent_update,
             "research_notes": research_notes,
             "sources": selected_sources,
         }
@@ -1066,6 +1163,7 @@ def analyze_lesson_auto(
         "content_check": content_check,
         "junk_alert": junk_alert,
         "teacher_audit": teacher_audit,
+        "agent_update": agent_update,
         "research_notes": research_notes,
         "sources": selected_sources,
         "weak_topic_note": (
