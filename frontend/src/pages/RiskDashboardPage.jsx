@@ -285,12 +285,12 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
                       cursor: "pointer",
                       borderColor:
                         course.course_id === selectedId
-                          ? "rgba(55, 48, 163, 0.25)"
+                          ? "rgba(99, 102, 241, 0.4)"
                           : "var(--border)",
                       background:
                         course.course_id === selectedId
                           ? "var(--primary-soft)"
-                          : "rgba(244, 242, 237, 0.5)",
+                          : "var(--surface-muted)",
                       boxShadow: "none",
                     }}
                     onClick={() => setSelectedId(course.course_id)}
@@ -341,7 +341,7 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
                 </span>
               </h2>
               <div className="kpi-grid" style={{ marginBottom: 18 }}>
-                <div className="card" style={{ background: "rgba(244, 242, 237, 0.55)", boxShadow: "none" }}>
+                <div className="card" style={{ background: "var(--surface-muted)", boxShadow: "none" }}>
                   <div className="kpi-label">Total Analyses</div>
                   <div className="kpi-value">{lessonAnalytics.total_analyses}</div>
                   <div className="kpi-meta">
@@ -349,7 +349,7 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
                     {lessonAnalytics.by_source?.web || 0}
                   </div>
                 </div>
-                <div className="card" style={{ background: "var(--danger-soft)", borderColor: "rgba(185, 28, 28, 0.1)", boxShadow: "none" }}>
+                <div className="card" style={{ background: "var(--danger-soft)", borderColor: "rgba(248, 113, 113, 0.2)", boxShadow: "none" }}>
                   <div className="kpi-label" style={{ color: "var(--danger)" }}>
                     Fake / Placeholder
                   </div>
@@ -358,7 +358,7 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
                   </div>
                   <div className="kpi-meta">Filler &amp; gibberish</div>
                 </div>
-                <div className="card" style={{ background: "var(--warning-soft)", borderColor: "rgba(180, 83, 9, 0.1)", boxShadow: "none" }}>
+                <div className="card" style={{ background: "var(--warning-soft)", borderColor: "rgba(251, 191, 36, 0.2)", boxShadow: "none" }}>
                   <div className="kpi-label" style={{ color: "var(--warning)" }}>
                     Outdated / Abandoned
                   </div>
@@ -367,7 +367,7 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
                   </div>
                   <div className="kpi-meta">Needs syllabus update</div>
                 </div>
-                <div className="card" style={{ background: "rgba(244, 242, 237, 0.55)", boxShadow: "none" }}>
+                <div className="card" style={{ background: "var(--surface-muted)", boxShadow: "none" }}>
                   <div className="kpi-label">Unmatched Content</div>
                   <div className="kpi-value">{lessonAnalytics.useless_count}</div>
                   <div className="kpi-meta">Off-topic (&lt;60% match)</div>
@@ -574,7 +574,7 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
                                   href={rec.source_url}
                                   target="_blank"
                                   rel="noreferrer"
-                                  style={{ fontSize: "0.82rem", color: "var(--primary)" }}
+                                  style={{ fontSize: "0.82rem", color: "var(--accent-cyan)" }}
                                 >
                                   Verified reference ↗
                                 </a>
