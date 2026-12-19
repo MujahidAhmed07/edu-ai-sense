@@ -21,7 +21,11 @@ from app.services.nebius_client import (
 )
 from app.services.research import search_reference_sources
 from app.services.security import hash_url
-from app.services.supabase_sync import get_supabase_status, push_event_to_supabase
+from app.services.supabase_sync import (
+    fetch_events_from_supabase,
+    get_supabase_status,
+    push_event_to_supabase,
+)
 
 CONFIDENCE_THRESHOLD = 0.6
 
@@ -318,7 +322,44 @@ def record_lesson_analysis_event(
 
 
 def get_lesson_analytics_summary(db: Session) -> dict[str, Any]:
-    """Aggregate staff/extension analysis counts and classifications for the dashboard."""
+    """Aggregate staff/extension analysis counts from Supabase (when live) or local DB."""
+    supa_rows = fetch_events_from_supabase()
+    if supa_rows is not None:
+        total = len(supa_rows)
+        fake_count = sum(1 for r in supa_rows if r.get("classification") == "fake")
+        abandoned_count = sum(1 for r in supa_rows if r.get("classification") == "abandoned")
+        useless_count = sum(1 for r in supa_rows if r.get("classification") == "useless")
+        valid_count = sum(1 for r in supa_rows if r.get("classification") == "valid")
+        ext_count = sum(1 for r in supa_rows if r.get("source") == "extension")
+        web_count = sum(1 for r in supa_rows if r.get("source") == "web")
+        recent = [
+            {
+                "id": r.get("id"),
+                "course_id": r.get("course_id"),
+                "course_code": r.get("course_code"),
+                "title": r.get("title", "Untitled"),
+                "source": r.get("source", "extension"),
+                "mode": r.get("mode", "rule_based_fallback"),
+                "classification": r.get("classification", "valid"),
+                "matched_topic": r.get("matched_topic", "Topic not confirmed"),
+                "confidence": round(float(r.get("confidence") or 0.0), 2),
+                "reason": r.get("reason", ""),
+                "supabase_synced": True,
+                "created_at": r.get("created_at"),
+            }
+            for r in supa_rows[:25]
+        ]
+        return {
+            "total_analyses": total,
+            "valid_count": valid_count,
+            "fake_count": fake_count,
+            "abandoned_count": abandoned_count,
+            "useless_count": useless_count,
+            "by_source": {"extension": ext_count, "web": web_count},
+            "supabase": get_supabase_status(),
+            "recent_events": recent,
+        }
+
     events = (
         db.query(LessonAnalysisEvent)
         .order_by(LessonAnalysisEvent.id.desc())

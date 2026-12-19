@@ -415,3 +415,27 @@ def test_lesson_analytics_tracks_fake_useless_valid_and_supabase_sync(
     assert saved.status_code == 200
     assert saved.json()["configured"] is True
     assert "sb_secret_test_12345678" not in json.dumps(saved.json())
+
+    # Live Supabase read-back overrides local counts when reachable
+    monkeypatch.setattr(
+        "app.services.lesson_analyzer.fetch_events_from_supabase",
+        lambda limit=200: [
+            {
+                "id": 99,
+                "course_id": 1,
+                "course_code": "DB202",
+                "title": "Remote Supabase Lesson",
+                "source": "extension",
+                "mode": "openrouter",
+                "classification": "abandoned",
+                "matched_topic": "Query Optimization & Indexing",
+                "confidence": 0.88,
+                "reason": "Outdated syllabus detected.",
+                "created_at": "2026-12-19T00:00:00Z",
+            }
+        ],
+    )
+    live_a = client.get("/lesson/analytics").json()
+    assert live_a["total_analyses"] == 1
+    assert live_a["abandoned_count"] == 1
+    assert live_a["recent_events"][0]["title"] == "Remote Supabase Lesson"
