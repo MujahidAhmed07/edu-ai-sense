@@ -20,6 +20,7 @@ class LessonAnalyzeRequest(BaseModel):
     url: str = Field(default="", max_length=2000)
     title: str = Field(default="", max_length=500)
     text: str = Field(min_length=30, max_length=60000)
+    force_refresh: bool = False
 
 
 @router.get("/courses")
@@ -67,4 +68,5 @@ def analyze_lesson(
         url=payload.url,
         title=payload.title,
         text=payload.text,
+        force_refresh=payload.force_refresh,
     )

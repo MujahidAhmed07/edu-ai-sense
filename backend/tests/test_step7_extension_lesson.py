@@ -30,7 +30,9 @@ def client_and_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     Base.metadata.create_all(bind=engine)
 
+    monkeypatch.setattr(settings, "AI_PROVIDER", "nebius")
     monkeypatch.setattr(settings, "NEBIUS_API_KEY", "")
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "")
 
     def override_get_db():
         db = TestingSessionLocal()
@@ -196,3 +198,51 @@ def test_low_confidence_returns_topic_not_confirmed_and_nebius_enforces_topic_li
     assert n_data["topic_confirmed"] is False
     assert n_data["matched_topic"] == "Topic not confirmed"
     assert n_data["sources"] == []
+
+
+def test_openrouter_upgrades_fallback_cache_and_returns_content_check(
+    client_and_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _db = client_and_db
+    db202 = next(c for c in client.get("/lesson/courses").json()["courses"] if c["code"] == "DB202")
+
+    monkeypatch.setattr(
+        "app.services.lesson_analyzer.search_reference_sources",
+        lambda queries, limit_per_query=2: [],
+    )
+    payload = {
+        "course_id": db202["id"],
+        "url": "http://127.0.0.1:5500/indexing_upgrade.html",
+        "title": "Query Optimization & Indexing",
+        "text": "B-Tree indexes speed up SQL query lookups and query optimization plans.",
+    }
+    fallback_res = client.post("/lesson/analyze", json=payload).json()
+    assert fallback_res["mode"] == "rule_based_fallback"
+
+    # Now enable OpenRouter; calling the same URL upgrades the fallback cache automatically
+    monkeypatch.setattr(settings, "AI_PROVIDER", "openrouter")
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "sk-or-test-key")
+    monkeypatch.setattr(
+        "app.services.lesson_analyzer.call_nebius_chat",
+        lambda _s, _u: json.dumps(
+            {
+                "summary": ["Explains B-Tree indexes and execution plans."],
+                "matched_topic": "Query Optimization & Indexing",
+                "confidence": 0.91,
+                "content_check": {
+                    "status": "needs_update",
+                    "verdict": "Covers classic B-Tree indexing; add EXPLAIN ANALYZE exercises.",
+                },
+                "research_notes": ["Query optimization pairs statistics with index selectivity."],
+                "verified_source_urls": [],
+            }
+        ),
+    )
+
+    or_res = client.post("/lesson/analyze", json=payload)
+    assert or_res.status_code == 200
+    data = or_res.json()
+    assert data["cached"] is False
+    assert data["mode"] == "openrouter"
+    assert data["content_check"]["status"] == "needs_update"
+    assert "EXPLAIN ANALYZE" in data["content_check"]["verdict"]

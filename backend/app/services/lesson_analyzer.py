@@ -179,6 +179,7 @@ def serialize_lesson(
         "topic_confirmed": topic_confirmed,
         "confidence": round(float(lesson.confidence), 2),
         "mode": research_payload.get("mode", "cached"),
+        "content_check": research_payload.get("content_check"),
         "research_notes": research_payload.get("research_notes", []),
         "sources": research_payload.get("sources", []),
     }
@@ -215,6 +216,7 @@ def analyze_lesson_content(
     url: str,
     title: str,
     text: str,
+    force_refresh: bool = False,
 ) -> dict[str, Any]:
     """Analyze visible lesson content, research references, match topic, and cache by URL hash."""
     canonical_url = url.strip() or f"local://{course.id}/{title.strip()}"
@@ -225,55 +227,62 @@ def analyze_lesson_content(
     topic_lookup_lower = {t.name.lower(): t for t in topics}
     topic_names = [t.name for t in topics]
 
-    # Check URL-hash cache first so the same lesson is processed once
+    # Check URL-hash cache first; refresh automatically if cached as fallback and an AI key is now active
     cached_lesson = (
         db.query(Lesson)
         .filter(Lesson.course_id == course.id, Lesson.url_hash == url_digest)
         .first()
     )
-    if cached_lesson is not None:
-        cached_topic = (
-            topics_by_id.get(cached_lesson.topic_id)
-            if cached_lesson.topic_id
-            else None
-        )
-        topic_confirmed = (
-            cached_topic is not None and cached_lesson.confidence >= CONFIDENCE_THRESHOLD
-        )
-        research_payload: dict[str, Any] = {}
+    if cached_lesson is not None and not force_refresh:
+        cached_payload: dict[str, Any] = {}
         if cached_lesson.research_json:
             try:
-                research_payload = json.loads(cached_lesson.research_json)
+                cached_payload = json.loads(cached_lesson.research_json)
             except ValueError:
-                research_payload = {}
+                cached_payload = {}
 
-        try:
-            summary_list = json.loads(cached_lesson.summary)
-            if not isinstance(summary_list, list):
+        should_upgrade_with_ai = (
+            cached_payload.get("mode") == "rule_based_fallback" and has_active_ai_key()
+        )
+        if not should_upgrade_with_ai:
+            cached_topic = (
+                topics_by_id.get(cached_lesson.topic_id)
+                if cached_lesson.topic_id
+                else None
+            )
+            topic_confirmed = (
+                cached_topic is not None and cached_lesson.confidence >= CONFIDENCE_THRESHOLD
+            )
+            try:
+                summary_list = json.loads(cached_lesson.summary)
+                if not isinstance(summary_list, list):
+                    summary_list = [cached_lesson.summary]
+            except ValueError:
                 summary_list = [cached_lesson.summary]
-        except ValueError:
-            summary_list = [cached_lesson.summary]
 
-        matched_name = cached_topic.name if topic_confirmed and cached_topic else "Topic not confirmed"
-        return {
-            "course_id": course.id,
-            "course_code": course.code,
-            "url_hash": url_digest,
-            "title": cached_lesson.title,
-            "cached": True,
-            "mode": research_payload.get("mode", "cached"),
-            "summary": summary_list,
-            "matched_topic": matched_name,
-            "topic_confirmed": topic_confirmed,
-            "confidence": round(float(cached_lesson.confidence), 2),
-            "research_notes": research_payload.get("research_notes", []),
-            "sources": research_payload.get("sources", []),
-            "weak_topic_note": _build_weak_topic_note(
-                db, course, cached_topic.name if topic_confirmed and cached_topic else None
-            ),
-        }
+            matched_name = (
+                cached_topic.name if topic_confirmed and cached_topic else "Topic not confirmed"
+            )
+            return {
+                "course_id": course.id,
+                "course_code": course.code,
+                "url_hash": url_digest,
+                "title": cached_lesson.title,
+                "cached": True,
+                "mode": cached_payload.get("mode", "cached"),
+                "summary": summary_list,
+                "matched_topic": matched_name,
+                "topic_confirmed": topic_confirmed,
+                "confidence": round(float(cached_lesson.confidence), 2),
+                "content_check": cached_payload.get("content_check"),
+                "research_notes": cached_payload.get("research_notes", []),
+                "sources": cached_payload.get("sources", []),
+                "weak_topic_note": _build_weak_topic_note(
+                    db, course, cached_topic.name if topic_confirmed and cached_topic else None
+                ),
+            }
 
-    # Not cached: perform live reference research on visible content
+    # Not cached (or refreshing): perform live reference research on visible content
     hint_topic, hint_conf = _keyword_match_topic(title, text, topic_names)
     queries = _build_research_queries(title, text, hint_topic, course.name)
     research_sources = search_reference_sources(queries, limit_per_query=2)
@@ -283,6 +292,7 @@ def analyze_lesson_content(
     summary_points: list[str] = []
     matched_topic_raw = "none"
     confidence = 0.0
+    content_check: dict[str, str] | None = None
     research_notes: list[str] = []
     selected_sources: list[dict[str, str]] = []
 
@@ -321,6 +331,15 @@ def analyze_lesson_content(
             if matched_topic_raw == "none":
                 confidence = min(confidence, 0.55)
 
+            raw_check = parsed.get("content_check")
+            if isinstance(raw_check, dict):
+                status_val = str(raw_check.get("status", "up_to_date")).strip().lower()
+                if status_val not in {"up_to_date", "needs_update", "outdated"}:
+                    status_val = "needs_update"
+                verdict_val = str(raw_check.get("verdict", "")).strip()
+                if verdict_val:
+                    content_check = {"status": status_val, "verdict": verdict_val}
+
             raw_notes = parsed.get("research_notes", [])
             if isinstance(raw_notes, list):
                 research_notes = [str(n).strip() for n in raw_notes if str(n).strip()][:3]
@@ -356,6 +375,14 @@ def analyze_lesson_content(
             research_notes = [
                 f"Analyzed visible content against {len(topic_names)} syllabus topics in {course.code}."
             ]
+        content_check = {
+            "status": "up_to_date" if hint_conf >= CONFIDENCE_THRESHOLD else "needs_update",
+            "verdict": (
+                f"Aligned with syllabus topic '{hint_topic}' ({round(hint_conf * 100)}% keyword match)."
+                if hint_conf >= CONFIDENCE_THRESHOLD
+                else "Visible content could not be firmly mapped to an existing course topic."
+            ),
+        }
 
     topic_obj = (
         topic_lookup_lower.get(matched_topic_raw.lower())
@@ -368,21 +395,30 @@ def analyze_lesson_content(
     research_json = json.dumps(
         {
             "mode": mode,
+            "content_check": content_check,
             "research_notes": research_notes,
             "sources": selected_sources,
         }
     )
 
-    lesson_row = Lesson(
-        course_id=course.id,
-        topic_id=topic_obj.id if topic_confirmed and topic_obj else None,
-        url_hash=url_digest,
-        title=(title or "Untitled lesson")[:500],
-        summary=json.dumps(summary_points),
-        confidence=round(float(confidence), 2),
-        research_json=research_json,
-    )
-    db.add(lesson_row)
+    if cached_lesson is not None:
+        cached_lesson.topic_id = topic_obj.id if topic_confirmed and topic_obj else None
+        cached_lesson.title = (title or "Untitled lesson")[:500]
+        cached_lesson.summary = json.dumps(summary_points)
+        cached_lesson.confidence = round(float(confidence), 2)
+        cached_lesson.research_json = research_json
+        lesson_row = cached_lesson
+    else:
+        lesson_row = Lesson(
+            course_id=course.id,
+            topic_id=topic_obj.id if topic_confirmed and topic_obj else None,
+            url_hash=url_digest,
+            title=(title or "Untitled lesson")[:500],
+            summary=json.dumps(summary_points),
+            confidence=round(float(confidence), 2),
+            research_json=research_json,
+        )
+        db.add(lesson_row)
     db.commit()
 
     return {
@@ -396,6 +432,7 @@ def analyze_lesson_content(
         "matched_topic": display_topic,
         "topic_confirmed": topic_confirmed,
         "confidence": round(float(confidence), 2),
+        "content_check": content_check,
         "research_notes": research_notes,
         "sources": selected_sources,
         "weak_topic_note": _build_weak_topic_note(
