@@ -120,6 +120,27 @@ def test_lesson_analyze_matches_topic_caches_by_url_and_notes_weak_topic(
     assert d2["matched_topic"] == "Query Optimization & Indexing"
     assert db.query(Lesson).count() == 1
 
+    # GET /lesson/list returns the analyzed lesson for the Lessons & Topics UI
+    listed = client.get(f"/lesson/list?course_id={db202['id']}")
+    assert listed.status_code == 200
+    lessons = listed.json()["lessons"]
+    assert len(lessons) == 1
+    assert lessons[0]["matched_topic"] == "Query Optimization & Indexing"
+
+    # Topic weak-area payload reflects lesson_count = 1
+    staff_token = client.post(
+        "/auth/login",
+        json={"email": "staff@eduinsight.edu", "password": "staff1234"},
+    ).json()["access_token"]
+    weak_topics = client.get(
+        f"/courses/{db202['id']}/topics/weak",
+        headers={"Authorization": f"Bearer {staff_token}"},
+    ).json()
+    matched_row = next(
+        t for t in weak_topics["syllabus_topics"] if t["name"] == "Query Optimization & Indexing"
+    )
+    assert matched_row["lesson_count"] == 1
+
 
 def test_low_confidence_returns_topic_not_confirmed_and_nebius_enforces_topic_list(
     client_and_db, monkeypatch: pytest.MonkeyPatch

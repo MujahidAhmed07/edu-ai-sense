@@ -18,6 +18,13 @@ export default function Navbar({ user, activeTab, onChangeTab, onLogout }) {
         </button>
         <button
           type="button"
+          className={`nav-tab ${activeTab === "lessons" ? "active" : ""}`}
+          onClick={() => onChangeTab("lessons")}
+        >
+          Lessons &amp; Topics
+        </button>
+        <button
+          type="button"
           className={`nav-tab ${activeTab === "upload" ? "active" : ""}`}
           onClick={() => onChangeTab("upload")}
         >

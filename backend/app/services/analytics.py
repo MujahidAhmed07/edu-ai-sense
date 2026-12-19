@@ -413,6 +413,37 @@ def compute_weak_topics(db: Session, course: Course) -> dict[str, Any]:
 
     weak_only = [t for t in topic_items if t["is_weak"]]
 
+    from app.models import Lesson  # local import to avoid circularity
+
+    lesson_rows = (
+        db.query(Lesson.topic_id)
+        .filter(Lesson.course_id == course.id, Lesson.topic_id.isnot(None))
+        .all()
+    )
+    lesson_counts: dict[int, int] = {}
+    for (tid,) in lesson_rows:
+        lesson_counts[int(tid)] = lesson_counts.get(int(tid), 0) + 1
+
+    for t in topic_items:
+        t["lesson_count"] = lesson_counts.get(t["topic_id"], 0)
+
+    metrics_by_id = {t["topic_id"]: t for t in topic_items}
+    syllabus_topics = []
+    for t_obj in topics_by_id.values():
+        m = metrics_by_id.get(t_obj.id)
+        syllabus_topics.append(
+            {
+                "topic_id": t_obj.id,
+                "name": t_obj.name,
+                "order": t_obj.order,
+                "record_count": m["record_count"] if m else 0,
+                "average_mark": m["average_mark"] if m else None,
+                "failure_rate": m["failure_rate"] if m else None,
+                "is_weak": m["is_weak"] if m else False,
+                "lesson_count": lesson_counts.get(t_obj.id, 0),
+            }
+        )
+
     return {
         "course_id": course.id,
         "code": course.code,
@@ -428,4 +459,5 @@ def compute_weak_topics(db: Session, course: Course) -> dict[str, Any]:
         },
         "topics": topic_items,
         "weak_topics": weak_only,
+        "syllabus_topics": syllabus_topics,
     }

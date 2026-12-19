@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { fetchMe } from "./api/client";
 import Navbar from "./components/Navbar";
 import LoginPage from "./pages/LoginPage";
+import LessonsTopicsPage from "./pages/LessonsTopicsPage";
 import RiskDashboardPage from "./pages/RiskDashboardPage";
 import SettingsPage from "./pages/SettingsPage";
 import UploadMarksPage from "./pages/UploadMarksPage";
@@ -80,6 +81,8 @@ export default function App() {
             token={token}
             onUploadSuccess={() => setActiveTab("dashboard")}
           />
+        ) : activeTab === "lessons" ? (
+          <LessonsTopicsPage token={token} />
         ) : activeTab === "settings" ? (
           <SettingsPage token={token} />
         ) : (

@@ -137,6 +137,71 @@ def _build_weak_topic_note(
     )
 
 
+def serialize_lesson(
+    lesson: Lesson,
+    course: Course,
+    topics_by_id: dict[int, Topic],
+) -> dict[str, Any]:
+    """Serialize a stored Lesson ORM object for list/API responses."""
+    topic_obj = topics_by_id.get(lesson.topic_id) if lesson.topic_id else None
+    topic_confirmed = topic_obj is not None and lesson.confidence >= CONFIDENCE_THRESHOLD
+
+    research_payload: dict[str, Any] = {}
+    if lesson.research_json:
+        try:
+            research_payload = json.loads(lesson.research_json)
+        except ValueError:
+            research_payload = {}
+
+    try:
+        summary_list = json.loads(lesson.summary)
+        if not isinstance(summary_list, list):
+            summary_list = [lesson.summary]
+    except ValueError:
+        summary_list = [lesson.summary]
+
+    return {
+        "id": lesson.id,
+        "course_id": course.id,
+        "course_code": course.code,
+        "course_name": course.name,
+        "url_hash": lesson.url_hash,
+        "title": lesson.title,
+        "summary": summary_list,
+        "matched_topic": topic_obj.name if topic_confirmed and topic_obj else "Topic not confirmed",
+        "topic_id": topic_obj.id if topic_confirmed and topic_obj else None,
+        "topic_confirmed": topic_confirmed,
+        "confidence": round(float(lesson.confidence), 2),
+        "mode": research_payload.get("mode", "cached"),
+        "research_notes": research_payload.get("research_notes", []),
+        "sources": research_payload.get("sources", []),
+    }
+
+
+def list_analyzed_lessons(db: Session, course_id: int | None = None) -> list[dict[str, Any]]:
+    """Return stored analyzed lessons newest-first, optionally filtered by course_id."""
+    query = db.query(Lesson)
+    if course_id is not None:
+        query = query.filter(Lesson.course_id == course_id)
+    lessons = query.order_by(Lesson.id.desc()).all()
+    if not lessons:
+        return []
+
+    course_ids = {l.course_id for l in lessons}
+    courses_by_id = {
+        c.id: c for c in db.query(Course).filter(Course.id.in_(course_ids)).all()
+    }
+    topics = db.query(Topic).filter(Topic.course_id.in_(course_ids)).all()
+    topics_by_id = {t.id: t for t in topics}
+
+    items: list[dict[str, Any]] = []
+    for l in lessons:
+        course = courses_by_id.get(l.course_id)
+        if course is not None:
+            items.append(serialize_lesson(l, course, topics_by_id))
+    return items
+
+
 def analyze_lesson_content(
     db: Session,
     *,

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Course
-from app.services.lesson_analyzer import analyze_lesson_content
+from app.services.lesson_analyzer import analyze_lesson_content, list_analyzed_lessons
 
 router = APIRouter(prefix="/lesson", tags=["lesson"])
 
@@ -37,6 +37,15 @@ def list_extension_courses(db: Session = Depends(get_db)) -> dict[str, Any]:
             for c in courses
         ]
     }
+
+
+@router.get("/list")
+def get_analyzed_lessons(
+    course_id: int | None = None,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Return analyzed lessons captured by the extension or web UI."""
+    return {"lessons": list_analyzed_lessons(db, course_id=course_id)}
 
 
 @router.post("/analyze")

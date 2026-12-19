@@ -106,3 +106,18 @@ export async function generateRecommendations(token, courseId) {
   });
   return handleResponse(res);
 }
+
+export async function fetchLessons(courseId) {
+  const qs = courseId ? `?course_id=${courseId}` : "";
+  const res = await fetch(`${API_BASE}/lesson/list${qs}`);
+  return handleResponse(res);
+}
+
+export async function analyzeLessonText(payload) {
+  const res = await fetch(`${API_BASE}/lesson/analyze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res);
+}
