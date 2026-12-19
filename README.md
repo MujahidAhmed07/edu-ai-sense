@@ -1,14 +1,47 @@
-# EduInsight AI — Backend & Staff CRM Dashboard
+# EduInsight AI + EDU AI Sense
 
-EduInsight AI analyses historical student marks (with cryptographic student ID anonymisation), ranks courses by failure risk and multi-semester trends, evaluates syllabus content quality, and generates evidence-backed curriculum recommendations using **Nebius Token Factory** (`zai-org/GLM-5.4`) + live reference research (with rule-based fallback).
+**EduInsight AI + EDU AI Sense** is a privacy-first curriculum intelligence platform and Chrome Manifest V3 extension that helps university staff pinpoint at-risk courses, weak syllabus topics, outdated material, and placeholder/junk lesson content—without ever storing or sending raw student IDs to AI.
 
-## Project Structure
+- **Live Web App:** https://edu-ai-sense.onrender.com/
+- **Live Demo Lesson Page:** https://edu-ai-sense.onrender.com/demo-lesson
+- **Chrome Extension (.zip):** https://edu-ai-sense.onrender.com/extension/download
+- **GitHub Repository:** https://github.com/MujahidAhmed07/edu-ai-sense
 
-- `backend/` — Python FastAPI backend (`app/main.py`, `routers/`, `services/`, `models/`, `prompts/`, `tests/`)
-- `frontend/` — React (Vite + Recharts) Staff CRM dashboard (`src/pages/`, `src/components/`, `src/api/`)
-- `data/` — Synthetic demo dataset generator (`generate_demo_data.py`) and sample CSVs
+---
 
-## Setup & Run
+## Core Features
+
+1. **Privacy-First CSV Marks Upload & Column Mapping**
+   - Staff map institution CSV columns in the browser and upload student marks.
+   - Student IDs are anonymised with salted HMAC-SHA256 before storage—original IDs are never saved, logged, or sent to AI.
+2. **Subject Risk Ranking, Weak Topics & Content Quality**
+   - Ranks courses by failure rate, average mark, and multi-semester trend (`pandas` + `scikit-learn` LogisticRegression, with an automatic `<30` record small-data guardrail).
+   - Evaluates syllabus currency (e.g., flagging missing modern topics like `NoSQL` in `DB202`).
+3. **Dual AI Providers + Live Reference Research**
+   - Supports both **OpenRouter** (`openrouter/free`) and **Nebius Token Factory** (`zai-org/GLM-5.4`) configurable in `.env` or the **Settings** tab, with deterministic rule-based fallback.
+   - Cross-checks topics against live Wikipedia MediaWiki reference lookups and drops unverified links or evidence-less recommendations.
+4. **EDU AI Sense Chrome Extension (Manifest V3)**
+   - Reads visible lesson content on allow-listed domains (`localhost`, `127.0.0.1`, `edu-ai-sense.onrender.com`, `en.wikipedia.org`, or any user-approved domain).
+   - Automatically detects matching course & syllabus topic (displays `"Topic not confirmed"` below `0.6` confidence).
+   - **Teacher Content Audit**: classifies findings into **Un-Used Content**, **Needs Improvement Content**, and **Outdated Content** (both in the extension side panel and on the **Lessons & Topics** CRM page).
+   - **Red Alert Junk Detector**: flags placeholder/filler content such as *Lorem ipsum*.
+   - **Auto-Analyze & Agent Updates**: optional toggle automatically scans allow-listed pages on navigation and applies reversible client-side page updates/cleanups when fixes are needed (never writes back to university systems).
+5. **Supabase Analysis Tracking & Roadmap**
+   - Tracks lesson analyses (`Valid`, `Fake`, `Abandoned/Outdated`, `Useless`) locally and syncs to Supabase when configured (`backend/supabase_schema.sql`).
+   - Includes the **Roadmap** tab previewing **Curriculum GPS** & the **Curriculum Impact Simulator**.
+
+---
+
+## Repository Structure
+
+- `backend/` — FastAPI app (`app/main.py`, `routers/`, `services/`, `models/`, `prompts/`, `tests/`, `static/`, `supabase_schema.sql`, `requirements.txt`)
+- `frontend/` — React + Vite + Recharts Staff CRM (`src/pages/`, `src/components/`, `src/api/`, committed `dist/` served by FastAPI at `/`)
+- `data/` — Synthetic dataset scripts (`generate_demo_data.py`, `generate_1000_historical_csv.py`, `demo_marks.csv`, `historical_1000_marks.csv`)
+- `requirements.txt` — Root Python requirements chaining `-r backend/requirements.txt`
+
+---
+
+## Local Setup & Run
 
 ### 1. Backend
 ```powershell
@@ -20,41 +53,43 @@ copy .env.example .env
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-### 2. Frontend
+### 2. Frontend (Development Mode)
 ```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173/` and sign in with the demo staff account:
-- Email: `staff@eduinsight.edu`
-- Password: `staff1234`
+For production single-URL serving through FastAPI (`/`), build the frontend bundle so `frontend/dist` stays up to date:
+```powershell
+cd frontend
+npm run build
+```
 
-You can configure `NEBIUS_API_KEY` in `backend/.env` or directly in the **AI Settings** tab of the Staff UI.
+Sign in with the demo staff account:
+- **Email:** `staff@eduinsight.edu`
+- **Password:** `staff1234`
 
-### 3. Run Tests
+Configure `OPENROUTER_API_KEY`, `NEBIUS_API_KEY`, and optional `SUPABASE_URL` / `SUPABASE_KEY` in `backend/.env` or inside the **Settings** tab of the Staff UI.
+
+### 3. Chrome Extension
+1. Download the `.zip` from `/extension/download` (or use the sibling `Edu AI sense Extension/` folder).
+2. Open `chrome://extensions`, enable **Developer mode**, and click **Load unpacked**.
+3. Open the side panel, accept the first-use privacy notice, and click **Analyze Visible Content** (or enable **Auto-Analyze Pages**).
+
+### 4. Run Tests
 ```powershell
 cd backend
 .\.venv\Scripts\python.exe -m pytest -v
 ```
+*(Runs 23 unit & API tests across auth, CSV validation, anonymisation, risk ranking, small-data guardrails, AI providers, lesson auto-detection, Teacher Content Audit, and Supabase tracking.)*
 
-## Deploy on Render
+---
 
-### Option A: One-Click Blueprint (Backend API + React UI)
-This repository includes [`render.yaml`](./render.yaml) to deploy both services on Render's free tier:
+## Deploy on Render (Single Web Service)
 
-1. Open [Render Dashboard](https://dashboard.render.com/) and click **New +** -> **Blueprint**.
-2. Connect the GitHub repository `MujahidAhmed07/EduAiSense` (branch `main`).
-3. When prompted for `NEBIUS_API_KEY`, paste your key (or leave blank to use rule-based fallback and configure it later in the UI **AI Settings** tab).
-4. Click **Apply** — Render will deploy:
-   - `eduinsight-api` (FastAPI backend on Python 3.11, auto-seeded with the demo dataset)
-   - `eduinsight-ui` (Vite React Staff CRM wired automatically to `eduinsight-api`)
-
-### Option B: Manual Web Service (Backend Only)
-- **Root Directory**: `backend`
-- **Build Command**: `pip install --upgrade pip && pip install -r requirements.txt`
-- **Start Command**: `python ../data/generate_demo_data.py --seed-db && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-- **Health Check Path**: `/health`
-- **Environment Variables**: `PYTHON_VERSION=3.11.11`, `SECRET_KEY`, `ID_HASH_SALT`, `NEBIUS_API_KEY` (optional), `NEBIUS_BASE_URL=https://api.tokenfactory.eu-south1.nebius.com/v1/`, `NEBIUS_MODEL=zai-org/GLM-5.4`
-
+- **Root Directory:** *(leave blank — repo root)*
+- **Build Command:** `pip install -r requirements.txt`
+- **Start Command:** `python data/generate_demo_data.py --seed-db && uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT`
+- **Health Check Path:** `/health`
+- **Environment Variables:** `PYTHON_VERSION=3.11.11`, `SECRET_KEY`, `ID_HASH_SALT`, `AI_PROVIDER=openrouter`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL=openrouter/free`, `NEBIUS_API_KEY` (optional), `SUPABASE_URL` (optional), `SUPABASE_KEY` (optional).
