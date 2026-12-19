@@ -285,7 +285,7 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
                       cursor: "pointer",
                       borderColor:
                         course.course_id === selectedId
-                          ? "rgba(99, 102, 241, 0.4)"
+                          ? "rgba(37, 99, 235, 0.3)"
                           : "var(--border)",
                       background:
                         course.course_id === selectedId
@@ -349,7 +349,7 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
                     {lessonAnalytics.by_source?.web || 0}
                   </div>
                 </div>
-                <div className="card" style={{ background: "var(--danger-soft)", borderColor: "rgba(248, 113, 113, 0.2)", boxShadow: "none" }}>
+                <div className="card" style={{ background: "var(--danger-soft)", borderColor: "rgba(220, 38, 38, 0.16)", boxShadow: "none" }}>
                   <div className="kpi-label" style={{ color: "var(--danger)" }}>
                     Fake / Placeholder
                   </div>
@@ -358,7 +358,7 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
                   </div>
                   <div className="kpi-meta">Filler &amp; gibberish</div>
                 </div>
-                <div className="card" style={{ background: "var(--warning-soft)", borderColor: "rgba(251, 191, 36, 0.2)", boxShadow: "none" }}>
+                <div className="card" style={{ background: "var(--warning-soft)", borderColor: "rgba(217, 119, 6, 0.16)", boxShadow: "none" }}>
                   <div className="kpi-label" style={{ color: "var(--warning)" }}>
                     Outdated / Abandoned
                   </div>

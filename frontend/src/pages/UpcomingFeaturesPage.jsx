@@ -59,8 +59,8 @@ export default function UpcomingFeaturesPage() {
       </div>
 
       {/* Big Idea Hero */}
-      <div className="card" style={{ marginBottom: 22, background: "var(--primary-soft)", borderColor: "rgba(99, 102, 241, 0.22)" }}>
-        <h2 className="section-title" style={{ color: "#e0e7ff" }}>
+      <div className="card" style={{ marginBottom: 22, background: "var(--primary-soft)", borderColor: "rgba(37, 99, 235, 0.16)" }}>
+        <h2 className="section-title" style={{ color: "var(--primary)" }}>
           <span>Curriculum GPS</span>
         </h2>
         <p style={{ marginTop: 0, marginBottom: 18, color: "var(--text-muted)", maxWidth: "68ch" }}>
@@ -97,12 +97,12 @@ export default function UpcomingFeaturesPage() {
             &ldquo;Students are weak in SQL Joins.&rdquo;
           </p>
         </div>
-        <div className="card" style={{ background: "var(--success-soft)", borderColor: "rgba(52, 211, 153, 0.2)" }}>
+        <div className="card" style={{ background: "var(--success-soft)", borderColor: "rgba(5, 150, 105, 0.18)" }}>
           <h2 className="section-title">
             <span>EduInsight Curriculum GPS</span>
             <span className="badge badge-low">Root cause</span>
           </h2>
-          <p style={{ margin: 0, fontSize: "0.94rem", color: "#a7f3d0" }}>
+          <p style={{ margin: 0, fontSize: "0.94rem", color: "#065f46" }}>
             &ldquo;Weakness in SQL Joins stems from <strong>Relational Data Models</strong>, slowing{" "}
             <strong>Cloud Database</strong> readiness. Add a prerequisite practice lab first.&rdquo;
           </p>

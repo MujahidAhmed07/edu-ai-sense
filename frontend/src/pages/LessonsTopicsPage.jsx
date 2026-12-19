@@ -192,9 +192,9 @@ export default function LessonsTopicsPage({ token }) {
                   onClick={() => setSelectedId(course.course_id)}
                   className="btn"
                   style={{
-                    borderColor: active ? "rgba(99, 102, 241, 0.4)" : "var(--border)",
+                    borderColor: active ? "rgba(37, 99, 235, 0.28)" : "var(--border)",
                     background: active ? "var(--primary-soft)" : "var(--surface)",
-                    color: active ? "#e0e7ff" : "var(--text)",
+                    color: active ? "var(--primary)" : "var(--text)",
                     borderRadius: 999,
                   }}
                 >
@@ -360,7 +360,7 @@ export default function LessonsTopicsPage({ token }) {
                     {improveItems.length === 0 ? (
                       <div className="kpi-meta">No weak topics or unclear lessons flagged.</div>
                     ) : (
-                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.86rem", color: "#fde68a" }}>
+                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.86rem", color: "#78350f" }}>
                         {improveItems.slice(0, 4).map((item, idx) => (
                           <li key={idx} style={{ marginBottom: 6 }}>{item}</li>
                         ))}
@@ -431,7 +431,7 @@ export default function LessonsTopicsPage({ token }) {
                                   width: 84,
                                   height: 8,
                                   borderRadius: 999,
-                                  background: "rgba(148, 163, 184, 0.16)",
+                                  background: "#e2e8f0",
                                   overflow: "hidden",
                                 }}
                               >

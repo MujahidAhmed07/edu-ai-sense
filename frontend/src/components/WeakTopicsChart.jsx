@@ -39,28 +39,28 @@ export default function WeakTopicsChart({ weakData }) {
       <div style={{ width: "100%", height: 320 }}>
         <ResponsiveContainer>
           <BarChart data={chartData} margin={{ top: 10, right: 16, left: 0, bottom: 55 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.14)" />
+            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
             <XAxis
               dataKey="name"
               angle={-25}
               textAnchor="end"
               interval={0}
               height={70}
-              tick={{ fontSize: 11, fill: "#94a3b8" }}
-              stroke="rgba(148, 163, 184, 0.2)"
+              tick={{ fontSize: 11, fill: "#64748b" }}
+              stroke="#cbd5e1"
             />
             <YAxis
               domain={[0, 100]}
               unit="%"
-              tick={{ fontSize: 12, fill: "#94a3b8" }}
-              stroke="rgba(148, 163, 184, 0.2)"
+              tick={{ fontSize: 12, fill: "#64748b" }}
+              stroke="#cbd5e1"
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: "#0f172a",
-                border: "1px solid rgba(148, 163, 184, 0.2)",
+                backgroundColor: "#ffffff",
+                border: "1px solid #e2e8f0",
                 borderRadius: "10px",
-                color: "#f1f5f9",
+                color: "#0f172a",
               }}
               formatter={(value, key) => [
                 `${value}%`,
@@ -68,13 +68,13 @@ export default function WeakTopicsChart({ weakData }) {
               ]}
               labelFormatter={(_label, payload) => payload?.[0]?.payload?.fullName || _label}
             />
-            <Legend verticalAlign="top" height={32} wrapperStyle={{ color: "#cbd5e1" }} />
+            <Legend verticalAlign="top" height={32} />
             <Bar dataKey="failure_rate" name="Failure Rate (%)" radius={[5, 5, 0, 0]}>
               {chartData.map((entry, idx) => (
-                <Cell key={idx} fill={entry.is_weak ? "#f87171" : "#6366f1"} />
+                <Cell key={idx} fill={entry.is_weak ? "#dc2626" : "#2563eb"} />
               ))}
             </Bar>
-            <Bar dataKey="average_mark" name="Average Mark (%)" fill="#22d3ee" radius={[5, 5, 0, 0]} />
+            <Bar dataKey="average_mark" name="Average Mark (%)" fill="#0ea5e9" radius={[5, 5, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
