@@ -60,8 +60,9 @@ def detect_junk_content(text: str) -> dict[str, Any] | None:
         if unique_ratio < 0.2:
             repetitive_gibberish = True
 
-    # Detect keyboard-mash / long consonant clusters (>= 7 consonants in a row)
-    gibberish_tokens = re.findall(r"\b[a-z]*[bcdfghjklmnpqrstvwxyz]{7,}[a-z]*\b", lower)
+    # Strip URLs before checking consonant-cluster gibberish, and treat 'y' as a vowel
+    text_no_urls = re.sub(r"https?://\S+", " ", lower)
+    gibberish_tokens = re.findall(r"\b[a-z]*[bcdfghjklmnpqrstvwxz]{7,}[a-z]*\b", text_no_urls)
 
     if not matched_phrases and not repetitive_gibberish and not gibberish_tokens:
         return None
@@ -161,6 +162,20 @@ def _extractive_summary(text: str, max_points: int = 4) -> list[str]:
     return [s for s in sentences if s in top][:max_points]
 
 
+_GENERIC_TITLES = {
+    "home",
+    "index",
+    "untitled",
+    "untitled page",
+    "dashboard",
+    "lesson",
+    "module",
+    "page",
+    "document",
+    "new tab",
+}
+
+
 def _build_research_queries(
     title: str,
     text: str,
@@ -170,16 +185,21 @@ def _build_research_queries(
     """Choose clean search queries from visible content and course context."""
     queries: list[str] = []
     cleaned_title = re.sub(r"\s+", " ", title).strip()
-    if cleaned_title and len(cleaned_title) >= 4:
+    if (
+        cleaned_title
+        and len(cleaned_title) >= 4
+        and cleaned_title.lower() not in _GENERIC_TITLES
+    ):
         queries.append(cleaned_title[:80])
     if matched_hint and matched_hint != "none" and matched_hint not in queries:
         queries.append(matched_hint)
 
-    # Extract top domain keywords from visible text if title is generic
+    # Extract top domain keywords from visible text if title is generic or sparse
     if len(queries) < 2:
         top_terms = [k for k, _ in Counter(_tokenize(text)).most_common(4)]
         if top_terms:
-            queries.append(f"{course_name} {' '.join(top_terms[:3])}")
+            prefix = f"{course_name} " if course_name and course_name != "general academic" else ""
+            queries.append(f"{prefix}{' '.join(top_terms[:3])}".strip())
     return queries[:3]
 
 
@@ -844,8 +864,6 @@ def analyze_lesson_auto(
 ) -> dict[str, Any]:
     """Automatically detect which course & topic visible lesson text belongs to."""
     courses = db.query(Course).order_by(Course.id.asc()).all()
-    if not courses:
-        raise ValueError("No courses found in the database yet.")
 
     canonical_url = url.strip() or f"local://auto/{title.strip()}"
     url_digest = hash_url(canonical_url)
@@ -960,7 +978,7 @@ def analyze_lesson_auto(
         title,
         text,
         best_topic_hint,
-        best_course.name if best_course else "computer science",
+        best_course.name if best_course else "general academic",
     )
     research_sources = search_reference_sources(queries, limit_per_query=2)
     verified_by_url = {s["url"]: s for s in research_sources}
@@ -982,7 +1000,11 @@ def analyze_lesson_auto(
             for c in courses:
                 t_list = ", ".join(t.name for t in topics_by_course.get(c.id, []))
                 courses_lines.append(f"- {c.code} ({c.name}): [{t_list}]")
-            courses_block = "\n".join(courses_lines)
+            courses_block = (
+                "\n".join(courses_lines)
+                if courses_lines
+                else "- None uploaded yet (return matched_course_code='none' and matched_topic='none')"
+            )
             research_block = (
                 "\n".join(
                     f"- {s['title']} ({s['url']}): {s['snippet']}" for s in research_sources

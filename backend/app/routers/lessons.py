@@ -25,7 +25,7 @@ class LessonAnalyzeRequest(BaseModel):
     course_id: int | None = None
     url: str = Field(default="", max_length=2000)
     title: str = Field(default="", max_length=500)
-    text: str = Field(min_length=30, max_length=60000)
+    text: str = Field(min_length=5, max_length=60000)
     force_refresh: bool = False
     source: str = Field(default="extension", max_length=32)
 

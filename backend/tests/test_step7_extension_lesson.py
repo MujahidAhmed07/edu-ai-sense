@@ -482,3 +482,54 @@ def test_teacher_audit_sections_returned_for_lesson(
     assert agent_update["priority"] == "high"
     assert len(agent_update["remove_snippets"]) >= 1
     assert len(agent_update["additions"]) >= 1
+
+
+def test_analyze_works_on_short_and_non_cs_content(
+    client_and_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _db = client_and_db
+    monkeypatch.setattr(
+        "app.services.lesson_analyzer.search_reference_sources",
+        lambda queries, limit_per_query=2: [
+            {
+                "query": queries[0] if queries else "music",
+                "title": "Rhythm",
+                "snippet": "Rhythm is the timed pattern of sounds and silences in music.",
+                "url": "https://en.wikipedia.org/wiki/Rhythm",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        "app.services.lesson_analyzer.push_event_to_supabase",
+        lambda event_payload: False,
+    )
+
+    # Short snippet (<30 chars) should still analyze without 422 validation error
+    short_resp = client.post(
+        "/lesson/analyze",
+        json={
+            "url": "https://example.org/short-note",
+            "title": "Quick Note",
+            "text": "SQL joins combine rows.",
+        },
+    )
+    assert short_resp.status_code == 200
+    assert len(short_resp.json()["summary"]) >= 1
+
+    # Normal English words containing 'y' like 'rhythms' + URLs must not false-trigger Red Alert
+    music_resp = client.post(
+        "/lesson/analyze",
+        json={
+            "url": "https://en.wikipedia.org/wiki/Rhythm",
+            "title": "Musical Rhythms & Meter",
+            "text": (
+                "Musical rhythms organize beats and tempo across measures. "
+                "See reference https://en.wikipedia.org/wiki/Poly_rhythms_example_longpath for details."
+            ),
+        },
+    )
+    assert music_resp.status_code == 200
+    music_data = music_resp.json()
+    assert music_data["junk_alert"] is None
+    assert music_data["matched_topic"] == "Topic not confirmed"
+    assert len(music_data["sources"]) == 1
