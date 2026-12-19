@@ -300,6 +300,118 @@ export default function LessonsTopicsPage({ token }) {
             </div>
           )}
 
+          {/* Teacher Content Audit: Un-Used, Needs Improvement, Outdated */}
+          {(() => {
+            const unusedItems = syllabusTopics
+              .filter((t) => (t.lesson_count || 0) === 0)
+              .map((t) => `${t.name} (0 linked lessons yet)`);
+            const improveItems = [
+              ...syllabusTopics
+                .filter((t) => t.is_weak)
+                .map(
+                  (t) =>
+                    `${t.name} — ${t.failure_rate ?? 0}% failure rate (${t.average_mark ?? "-"}% avg)`
+                ),
+              ...lessons
+                .filter((l) => !l.topic_confirmed || l.content_check?.status === "needs_update")
+                .map((l) => `"${l.title}" — ${l.content_check?.verdict || "Topic match unconfirmed (<60%)"}`),
+            ];
+            const outdatedItems = [
+              ...(cq?.missing_topics || []).map((m) => `${m.topic} — ${m.reason}`),
+              ...lessons
+                .filter((l) => l.junk_alert?.detected || l.content_check?.status === "outdated")
+                .map((l) => `"${l.title}" — ${l.junk_alert?.message || l.content_check?.verdict || "Outdated material"}`),
+            ];
+
+            return (
+              <div className="card" style={{ marginBottom: 22 }}>
+                <h2 className="section-title">
+                  <span>Teacher Content Audit — {riskDetail?.code}</span>
+                  <span className="kpi-meta">Verify un-used, weak, and outdated material at a glance</span>
+                </h2>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+                    gap: 14,
+                  }}
+                >
+                  <div
+                    style={{
+                      background: "#f8fafc",
+                      border: "1px solid #cbd5e1",
+                      borderLeft: "4px solid #64748b",
+                      borderRadius: 10,
+                      padding: 14,
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                      <strong>Un-Used Content</strong>
+                      <span className="badge badge-neutral">{unusedItems.length}</span>
+                    </div>
+                    {unusedItems.length === 0 ? (
+                      <div className="kpi-meta">All syllabus topics have lesson coverage.</div>
+                    ) : (
+                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.86rem" }}>
+                        {unusedItems.slice(0, 6).map((item, idx) => (
+                          <li key={idx} style={{ marginBottom: 4 }}>{item}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div
+                    style={{
+                      background: "#fffbeb",
+                      border: "1px solid #fde68a",
+                      borderLeft: "4px solid #d97706",
+                      borderRadius: 10,
+                      padding: 14,
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                      <strong style={{ color: "#92400e" }}>Needs Improvement Content</strong>
+                      <span className="badge badge-medium">{improveItems.length}</span>
+                    </div>
+                    {improveItems.length === 0 ? (
+                      <div className="kpi-meta">No weak topics or unclear lessons flagged.</div>
+                    ) : (
+                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.86rem", color: "#78350f" }}>
+                        {improveItems.slice(0, 6).map((item, idx) => (
+                          <li key={idx} style={{ marginBottom: 4 }}>{item}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div
+                    style={{
+                      background: "#fef2f2",
+                      border: "1px solid #fecaca",
+                      borderLeft: "4px solid #dc2626",
+                      borderRadius: 10,
+                      padding: 14,
+                    }}
+                  >
+                    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                      <strong style={{ color: "#991b1b" }}>Outdated Content</strong>
+                      <span className="badge badge-high">{outdatedItems.length}</span>
+                    </div>
+                    {outdatedItems.length === 0 ? (
+                      <div className="kpi-meta">No outdated topics or placeholder junk detected.</div>
+                    ) : (
+                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.86rem", color: "#991b1b" }}>
+                        {outdatedItems.slice(0, 6).map((item, idx) => (
+                          <li key={idx} style={{ marginBottom: 4 }}>{item}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Ordered Syllabus Topics */}
           <div className="card" style={{ marginBottom: 22 }}>
             <h2 className="section-title">

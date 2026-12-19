@@ -439,3 +439,40 @@ def test_lesson_analytics_tracks_fake_useless_valid_and_supabase_sync(
     assert live_a["total_analyses"] == 1
     assert live_a["abandoned_count"] == 1
     assert live_a["recent_events"][0]["title"] == "Remote Supabase Lesson"
+
+
+def test_teacher_audit_sections_returned_for_lesson(
+    client_and_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _db = client_and_db
+    monkeypatch.setattr(
+        "app.services.lesson_analyzer.search_reference_sources",
+        lambda queries, limit_per_query=2: [],
+    )
+    monkeypatch.setattr(
+        "app.services.lesson_analyzer.push_event_to_supabase",
+        lambda event_payload: False,
+    )
+
+    resp = client.post(
+        "/lesson/analyze",
+        json={
+            "url": "http://127.0.0.1:5500/demo_lesson.html",
+            "title": "Query Optimization & Indexing",
+            "text": (
+                "Query Optimization & Indexing uses B-Tree indexes and execution plans. "
+                "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor."
+            ),
+        },
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["course_code"] == "DB202"
+    audit = data.get("teacher_audit")
+    assert audit is not None
+    assert isinstance(audit["unused_content"], list)
+    assert isinstance(audit["needs_improvement"], list)
+    assert isinstance(audit["outdated_content"], list)
+    assert any("NoSQL" in item for item in audit["outdated_content"])
+    assert any("placeholder" in item.lower() or "lorem" in item.lower() for item in audit["unused_content"])
+    assert len(audit["needs_improvement"]) >= 1

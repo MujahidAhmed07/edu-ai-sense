@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import Course, Lesson, LessonAnalysisEvent, Topic
-from app.services.analytics import compute_weak_topics
+from app.services.analytics import compute_course_risk, compute_weak_topics
 from app.services.nebius_client import (
     call_nebius_chat,
     extract_json_object,
@@ -209,6 +209,71 @@ def _build_weak_topic_note(
     )
 
 
+def _build_teacher_audit(
+    db: Session,
+    *,
+    course: Course | None,
+    topic_name: str | None,
+    topic_confirmed: bool,
+    junk_alert: dict[str, Any] | None,
+    content_check: dict[str, str] | None,
+) -> dict[str, list[str]]:
+    """Classify findings into Un-Used Content, Needs Improvement, and Outdated Content."""
+    unused: list[str] = []
+    improvement: list[str] = []
+    outdated: list[str] = []
+
+    if junk_alert and junk_alert.get("detected"):
+        snippets = ", ".join(f'"{s}"' for s in (junk_alert.get("snippets") or [])[:3])
+        unused.append(
+            f"Placeholder / junk text detected ({snippets or 'filler text'}) — remove before publishing."
+        )
+
+    if not topic_confirmed:
+        unused.append(
+            "Content did not confirm against any syllabus topic (< 60% match); review if off-topic or unused."
+        )
+
+    if course is not None:
+        weak_data = compute_weak_topics(db, course)
+        syllabus = weak_data.get("syllabus_topics") or []
+        uncovered = [t["name"] for t in syllabus if (t.get("lesson_count") or 0) == 0]
+        if uncovered:
+            unused.append(
+                f"{len(uncovered)} topic(s) in {course.code} have 0 analyzed lessons so far (e.g. {', '.join(uncovered[:2])})."
+            )
+
+        weak_list = weak_data.get("weak_topics") or []
+        matched_weak = [
+            wt
+            for wt in weak_list
+            if topic_name and wt["name"].lower() == topic_name.lower()
+        ]
+        target_weak = matched_weak or weak_list[:2]
+        for wt in target_weak:
+            improvement.append(
+                f"'{wt['name']}' shows {wt['failure_rate']}% failure rate (avg {wt['average_mark']}%) — add worked examples and formative practice."
+            )
+
+        risk_data = compute_course_risk(db, course)
+        cq = risk_data.get("content_quality") or {}
+        for m in cq.get("missing_topics") or []:
+            outdated.append(f"Missing modern topic '{m['topic']}': {m['reason']}")
+
+    if content_check and content_check.get("verdict"):
+        st = content_check.get("status")
+        if st == "needs_update" and content_check["verdict"] not in improvement:
+            improvement.append(content_check["verdict"])
+        elif st == "outdated" and not (junk_alert and junk_alert.get("detected")):
+            outdated.append(content_check["verdict"])
+
+    return {
+        "unused_content": unused,
+        "needs_improvement": improvement,
+        "outdated_content": outdated,
+    }
+
+
 def serialize_lesson(
     lesson: Lesson,
     course: Course,
@@ -247,6 +312,7 @@ def serialize_lesson(
         "mode": research_payload.get("mode", "cached"),
         "content_check": research_payload.get("content_check"),
         "junk_alert": research_payload.get("junk_alert"),
+        "teacher_audit": research_payload.get("teacher_audit"),
         "research_notes": research_payload.get("research_notes", []),
         "sources": research_payload.get("sources", []),
     }
@@ -495,6 +561,15 @@ def analyze_lesson_content(
                 "confidence": round(float(cached_lesson.confidence), 2),
                 "content_check": cached_payload.get("content_check"),
                 "junk_alert": cached_payload.get("junk_alert") or detect_junk_content(text),
+                "teacher_audit": cached_payload.get("teacher_audit")
+                or _build_teacher_audit(
+                    db,
+                    course=course,
+                    topic_name=cached_topic.name if topic_confirmed and cached_topic else None,
+                    topic_confirmed=topic_confirmed,
+                    junk_alert=cached_payload.get("junk_alert") or detect_junk_content(text),
+                    content_check=cached_payload.get("content_check"),
+                ),
                 "research_notes": cached_payload.get("research_notes", []),
                 "sources": cached_payload.get("sources", []),
                 "weak_topic_note": _build_weak_topic_note(
@@ -619,11 +694,21 @@ def analyze_lesson_content(
             "verdict": f"Red alert: {junk_alert['message']}",
         }
 
+    teacher_audit = _build_teacher_audit(
+        db,
+        course=course,
+        topic_name=topic_obj.name if topic_confirmed and topic_obj else None,
+        topic_confirmed=topic_confirmed,
+        junk_alert=junk_alert,
+        content_check=content_check,
+    )
+
     research_json = json.dumps(
         {
             "mode": mode,
             "content_check": content_check,
             "junk_alert": junk_alert,
+            "teacher_audit": teacher_audit,
             "research_notes": research_notes,
             "sources": selected_sources,
         }
@@ -663,6 +748,7 @@ def analyze_lesson_content(
         "confidence": round(float(confidence), 2),
         "content_check": content_check,
         "junk_alert": junk_alert,
+        "teacher_audit": teacher_audit,
         "research_notes": research_notes,
         "sources": selected_sources,
         "weak_topic_note": _build_weak_topic_note(
@@ -747,6 +833,15 @@ def analyze_lesson_auto(
                 "confidence": round(float(cached_lesson.confidence), 2),
                 "content_check": cached_payload.get("content_check"),
                 "junk_alert": cached_payload.get("junk_alert") or detect_junk_content(text),
+                "teacher_audit": cached_payload.get("teacher_audit")
+                or _build_teacher_audit(
+                    db,
+                    course=course,
+                    topic_name=cached_topic.name if topic_confirmed and cached_topic else None,
+                    topic_confirmed=topic_confirmed,
+                    junk_alert=cached_payload.get("junk_alert") or detect_junk_content(text),
+                    content_check=cached_payload.get("content_check"),
+                ),
                 "research_notes": cached_payload.get("research_notes", []),
                 "sources": cached_payload.get("sources", []),
                 "weak_topic_note": (
@@ -909,11 +1004,21 @@ def analyze_lesson_auto(
             "verdict": f"Red alert: {junk_alert['message']}",
         }
 
+    teacher_audit = _build_teacher_audit(
+        db,
+        course=matched_course_obj,
+        topic_name=topic_obj.name if topic_confirmed and topic_obj else None,
+        topic_confirmed=topic_confirmed,
+        junk_alert=junk_alert,
+        content_check=content_check,
+    )
+
     research_json = json.dumps(
         {
             "mode": mode,
             "content_check": content_check,
             "junk_alert": junk_alert,
+            "teacher_audit": teacher_audit,
             "research_notes": research_notes,
             "sources": selected_sources,
         }
@@ -960,6 +1065,7 @@ def analyze_lesson_auto(
         "confidence": round(float(confidence), 2),
         "content_check": content_check,
         "junk_alert": junk_alert,
+        "teacher_audit": teacher_audit,
         "research_notes": research_notes,
         "sources": selected_sources,
         "weak_topic_note": (
