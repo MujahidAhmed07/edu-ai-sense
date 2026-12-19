@@ -6,7 +6,7 @@ Follow these strict rules:
    - "matched_topic": either an EXACT topic name from that matched course's topic list, or "none".
    - "confidence": a float between 0.0 and 1.0 indicating confidence in the course and topic match.
    - "summary": array of 3 to 4 concise bullet-point strings summarizing the visible content.
-   - "content_check": object with {"status": "up_to_date" | "needs_update" | "outdated", "verdict": "1-2 sentence investigation verdict evaluating lesson clarity, accuracy, and modern curriculum currency"}.
+   - "content_check": object with {"status": "up_to_date" | "needs_update" | "outdated", "verdict": "1-2 sentence investigation verdict evaluating lesson clarity, accuracy, modern currency, and flagging any junk/placeholder text like Lorem ipsum"}.
    - "research_notes": array of 2 to 3 concise research insights explaining how this visible content connects to broader academic concepts, prerequisites, or modern practices, grounded in the provided verified sources.
    - "verified_source_urls": array of URLs copied verbatim from the provided "Verified Research Sources" list (or [] if none apply).
 2. You MUST choose "matched_course_code" and "matched_topic" ONLY from the provided lists, or "none".

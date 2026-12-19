@@ -24,6 +24,67 @@ from app.services.security import hash_url
 
 CONFIDENCE_THRESHOLD = 0.6
 
+_JUNK_PHRASES: tuple[str, ...] = (
+    "lorem ipsum",
+    "dolor sit amet",
+    "consectetur adipiscing",
+    "sed do eiusmod",
+    "tempor incididunt",
+    "ut enim ad minim",
+    "quis nostrud exercitation",
+    "duis aute irure",
+    "excepteur sint occaecat",
+    "mollit anim id est laborum",
+    "insert text here",
+    "placeholder text",
+    "coming soon",
+    "asdfgh",
+    "qwertyuiop",
+)
+
+
+def detect_junk_content(text: str) -> dict[str, Any] | None:
+    """Detect Lorem ipsum, placeholder filler, or repetitive gibberish in visible text."""
+    lower = text.lower()
+    matched_phrases = [phrase for phrase in _JUNK_PHRASES if phrase in lower]
+
+    words = re.findall(r"[a-zA-Z]{2,}", lower)
+    repetitive_gibberish = False
+    if len(words) >= 25:
+        unique_ratio = len(set(words)) / len(words)
+        if unique_ratio < 0.2:
+            repetitive_gibberish = True
+
+    # Detect keyboard-mash / long consonant clusters (>= 7 consonants in a row)
+    gibberish_tokens = re.findall(r"\b[a-z]*[bcdfghjklmnpqrstvwxyz]{7,}[a-z]*\b", lower)
+
+    if not matched_phrases and not repetitive_gibberish and not gibberish_tokens:
+        return None
+
+    snippets: list[str] = list(matched_phrases[:5])
+    for tok in gibberish_tokens[:3]:
+        if tok not in snippets:
+            snippets.append(tok)
+
+    reasons: list[str] = []
+    if matched_phrases:
+        reasons.append("placeholder/Lorem ipsum filler text")
+    if repetitive_gibberish:
+        reasons.append("excessively repetitive text")
+    if gibberish_tokens:
+        reasons.append("unintelligible keyboard-mash tokens")
+
+    return {
+        "detected": True,
+        "severity": "critical",
+        "title": "Red Alert: Junk or Placeholder Content Detected",
+        "message": (
+            f"Detected {' and '.join(reasons)} on this page. "
+            "Remove or replace filler text with verified instructional material."
+        ),
+        "snippets": snippets,
+    }
+
 _STOP_WORDS = set(
     "a an the and or of to in on for with is are was were be been as by at it its this that "
     "from into than then these those you your we our their can will not no but if so such "
@@ -180,6 +241,7 @@ def serialize_lesson(
         "confidence": round(float(lesson.confidence), 2),
         "mode": research_payload.get("mode", "cached"),
         "content_check": research_payload.get("content_check"),
+        "junk_alert": research_payload.get("junk_alert"),
         "research_notes": research_payload.get("research_notes", []),
         "sources": research_payload.get("sources", []),
     }
@@ -276,6 +338,7 @@ def analyze_lesson_content(
                 "topic_confirmed": topic_confirmed,
                 "confidence": round(float(cached_lesson.confidence), 2),
                 "content_check": cached_payload.get("content_check"),
+                "junk_alert": cached_payload.get("junk_alert") or detect_junk_content(text),
                 "research_notes": cached_payload.get("research_notes", []),
                 "sources": cached_payload.get("sources", []),
                 "weak_topic_note": _build_weak_topic_note(
@@ -393,10 +456,18 @@ def analyze_lesson_content(
     topic_confirmed = topic_obj is not None and confidence >= CONFIDENCE_THRESHOLD
     display_topic = topic_obj.name if topic_confirmed and topic_obj else "Topic not confirmed"
 
+    junk_alert = detect_junk_content(text)
+    if junk_alert is not None:
+        content_check = {
+            "status": "outdated",
+            "verdict": f"Red alert: {junk_alert['message']}",
+        }
+
     research_json = json.dumps(
         {
             "mode": mode,
             "content_check": content_check,
+            "junk_alert": junk_alert,
             "research_notes": research_notes,
             "sources": selected_sources,
         }
@@ -435,6 +506,7 @@ def analyze_lesson_content(
         "topic_confirmed": topic_confirmed,
         "confidence": round(float(confidence), 2),
         "content_check": content_check,
+        "junk_alert": junk_alert,
         "research_notes": research_notes,
         "sources": selected_sources,
         "weak_topic_note": _build_weak_topic_note(
@@ -518,6 +590,7 @@ def analyze_lesson_auto(
                 "topic_confirmed": topic_confirmed,
                 "confidence": round(float(cached_lesson.confidence), 2),
                 "content_check": cached_payload.get("content_check"),
+                "junk_alert": cached_payload.get("junk_alert") or detect_junk_content(text),
                 "research_notes": cached_payload.get("research_notes", []),
                 "sources": cached_payload.get("sources", []),
                 "weak_topic_note": (
@@ -673,10 +746,18 @@ def analyze_lesson_auto(
     )
     display_topic = topic_obj.name if topic_confirmed and topic_obj else "Topic not confirmed"
 
+    junk_alert = detect_junk_content(text)
+    if junk_alert is not None:
+        content_check = {
+            "status": "outdated",
+            "verdict": f"Red alert: {junk_alert['message']}",
+        }
+
     research_json = json.dumps(
         {
             "mode": mode,
             "content_check": content_check,
+            "junk_alert": junk_alert,
             "research_notes": research_notes,
             "sources": selected_sources,
         }
@@ -722,6 +803,7 @@ def analyze_lesson_auto(
         "topic_confirmed": topic_confirmed,
         "confidence": round(float(confidence), 2),
         "content_check": content_check,
+        "junk_alert": junk_alert,
         "research_notes": research_notes,
         "sources": selected_sources,
         "weak_topic_note": (

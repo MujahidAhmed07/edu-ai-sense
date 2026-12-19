@@ -427,6 +427,18 @@ export default function LessonsTopicsPage({ token }) {
                         </strong>
                       </div>
 
+                      {lesson.junk_alert?.detected && (
+                        <div className="alert alert-error" style={{ padding: "8px 12px", marginBottom: 10 }}>
+                          <strong>⚠ {lesson.junk_alert.title}</strong>
+                          <div>{lesson.junk_alert.message}</div>
+                          {lesson.junk_alert.snippets?.length > 0 && (
+                            <div style={{ marginTop: 4, fontSize: "0.82rem" }}>
+                              Flagged: {lesson.junk_alert.snippets.map((s) => `"${s}"`).join(", ")}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       {Array.isArray(lesson.summary) && lesson.summary.length > 0 && (
                         <div style={{ marginBottom: 10 }}>
                           <div className="form-label" style={{ marginBottom: 4 }}>

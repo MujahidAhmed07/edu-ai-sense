@@ -306,3 +306,29 @@ def test_lesson_analyze_autodetects_course_and_topic_without_course_id(
     assert data["topic_confirmed"] is True
     assert data["mode"] == "openrouter"
     assert data["weak_topic_note"] is not None
+
+
+def test_junk_lorem_ipsum_triggers_red_alert(client_and_db, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, _db = client_and_db
+    monkeypatch.setattr(
+        "app.services.lesson_analyzer.search_reference_sources",
+        lambda queries, limit_per_query=2: [],
+    )
+    resp = client.post(
+        "/lesson/analyze",
+        json={
+            "url": "http://127.0.0.1:5500/demo_lesson.html#junk",
+            "title": "Query Optimization & Indexing",
+            "text": (
+                "Query optimization uses B-Tree indexes. Appendix: Lorem ipsum dolor sit amet, "
+                "consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore."
+            ),
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["junk_alert"] is not None
+    assert data["junk_alert"]["detected"] is True
+    assert data["junk_alert"]["severity"] == "critical"
+    assert "lorem ipsum" in data["junk_alert"]["snippets"]
+    assert data["content_check"]["status"] == "outdated"
