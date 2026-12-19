@@ -38,6 +38,13 @@ export default function Navbar({ user, activeTab, onChangeTab, onLogout }) {
         >
           AI Settings
         </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeTab === "upcoming" ? "active" : ""}`}
+          onClick={() => onChangeTab("upcoming")}
+        >
+          Upcoming Features
+        </button>
       </nav>
 
       <div className="user-area">

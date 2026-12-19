@@ -5,6 +5,7 @@ import LoginPage from "./pages/LoginPage";
 import LessonsTopicsPage from "./pages/LessonsTopicsPage";
 import RiskDashboardPage from "./pages/RiskDashboardPage";
 import SettingsPage from "./pages/SettingsPage";
+import UpcomingFeaturesPage from "./pages/UpcomingFeaturesPage";
 import UploadMarksPage from "./pages/UploadMarksPage";
 
 const TOKEN_STORAGE_KEY = "eduinsight_token";
@@ -85,6 +86,8 @@ export default function App() {
           <LessonsTopicsPage token={token} />
         ) : activeTab === "settings" ? (
           <SettingsPage token={token} />
+        ) : activeTab === "upcoming" ? (
+          <UpcomingFeaturesPage />
         ) : (
           <RiskDashboardPage
             token={token}
