@@ -37,7 +37,7 @@ class Settings:
         f"sqlite:///{(BACKEND_DIR / 'eduinsight.db').as_posix()}",
     )
 
-    AI_PROVIDER: str = os.environ.get("AI_PROVIDER", "nebius").lower()
+    AI_PROVIDER: str = os.environ.get("AI_PROVIDER", "openrouter").lower()
 
     NEBIUS_API_KEY: str = os.environ.get("NEBIUS_API_KEY", "")
     NEBIUS_BASE_URL: str = os.environ.get(
@@ -56,7 +56,7 @@ class Settings:
     )
     OPENROUTER_MODEL: str = os.environ.get(
         "OPENROUTER_MODEL",
-        "openai/gpt-4o-mini",
+        "openrouter/free",
     )
 
     def active_ai_config(self) -> tuple[str, str, str, str]:

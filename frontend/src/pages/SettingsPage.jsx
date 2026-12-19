@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { fetchAISettings, saveAISettings } from "../api/client";
 
 const OPENROUTER_MODELS = [
+  "openrouter/free",
   "openai/gpt-4o-mini",
   "anthropic/claude-3.5-sonnet",
   "google/gemini-2.0-flash-001",
@@ -15,7 +16,7 @@ export default function SettingsPage({ token }) {
 
   const [openrouterKey, setOpenrouterKey] = useState("");
   const [openrouterUrl, setOpenrouterUrl] = useState("https://openrouter.ai/api/v1");
-  const [openrouterModel, setOpenrouterModel] = useState("openai/gpt-4o-mini");
+  const [openrouterModel, setOpenrouterModel] = useState("openrouter/free");
 
   const [nebiusKey, setNebiusKey] = useState("");
   const [nebiusUrl, setNebiusUrl] = useState("https://api.tokenfactory.eu-south1.nebius.com/v1/");
@@ -35,7 +36,7 @@ export default function SettingsPage({ token }) {
       setProvider(data.active_provider || data.ai_provider || "openrouter");
       if (data.openrouter) {
         setOpenrouterUrl(data.openrouter.base_url || "https://openrouter.ai/api/v1");
-        setOpenrouterModel(data.openrouter.model || "openai/gpt-4o-mini");
+        setOpenrouterModel(data.openrouter.model || "openrouter/free");
       }
       if (data.nebius) {
         setNebiusUrl(
