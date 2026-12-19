@@ -10,13 +10,17 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import Course
-from app.services.lesson_analyzer import analyze_lesson_content, list_analyzed_lessons
+from app.services.lesson_analyzer import (
+    analyze_lesson_auto,
+    analyze_lesson_content,
+    list_analyzed_lessons,
+)
 
 router = APIRouter(prefix="/lesson", tags=["lesson"])
 
 
 class LessonAnalyzeRequest(BaseModel):
-    course_id: int
+    course_id: int | None = None
     url: str = Field(default="", max_length=2000)
     title: str = Field(default="", max_length=500)
     text: str = Field(min_length=30, max_length=60000)
@@ -54,7 +58,22 @@ def analyze_lesson(
     payload: LessonAnalyzeRequest,
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Analyze visible lesson text for a course using Nebius + research and cache by URL hash."""
+    """Analyze visible lesson text (auto-detecting course if course_id is omitted)."""
+    if payload.course_id is None:
+        try:
+            return analyze_lesson_auto(
+                db,
+                url=payload.url,
+                title=payload.title,
+                text=payload.text,
+                force_refresh=payload.force_refresh,
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
     course = db.get(Course, payload.course_id)
     if course is None:
         raise HTTPException(

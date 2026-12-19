@@ -1,0 +1,11 @@
+Available Courses & Syllabus Topics:
+{courses_block}
+
+Visible Page Title: {title}
+Visible Page Text:
+{text}
+
+Verified Research Sources (copy verified_source_urls ONLY from this list):
+{research_block}
+
+Identify the matching course and topic, investigate the visible content, and return strict JSON.

@@ -261,3 +261,48 @@ def test_extension_zip_download_endpoint(client_and_db) -> None:
     assert {"manifest.json", "content.js", "background.js", "sidepanel/sidepanel.js"}.issubset(
         names
     )
+
+
+def test_lesson_analyze_autodetects_course_and_topic_without_course_id(
+    client_and_db, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _db = client_and_db
+    monkeypatch.setattr(
+        "app.services.lesson_analyzer.search_reference_sources",
+        lambda queries, limit_per_query=2: [],
+    )
+    monkeypatch.setattr(settings, "AI_PROVIDER", "openrouter")
+    monkeypatch.setattr(settings, "OPENROUTER_API_KEY", "sk-or-auto")
+    monkeypatch.setattr(
+        "app.services.lesson_analyzer.call_nebius_chat",
+        lambda _s, _u: json.dumps(
+            {
+                "matched_course_code": "DB202",
+                "matched_topic": "Query Optimization & Indexing",
+                "confidence": 0.93,
+                "summary": ["Explains B-Tree index scans and query plans."],
+                "content_check": {
+                    "status": "up_to_date",
+                    "verdict": "Strong coverage of relational indexing.",
+                },
+                "research_notes": ["Connects B-Trees with optimizer cost estimation."],
+                "verified_source_urls": [],
+            }
+        ),
+    )
+
+    resp = client.post(
+        "/lesson/analyze",
+        json={
+            "url": "http://127.0.0.1:5500/demo_lesson.html",
+            "title": "Query Optimization & Indexing",
+            "text": "Relational databases use B-Tree indexes and EXPLAIN ANALYZE for query optimization.",
+        },
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["course_code"] == "DB202"
+    assert data["matched_topic"] == "Query Optimization & Indexing"
+    assert data["topic_confirmed"] is True
+    assert data["mode"] == "openrouter"
+    assert data["weak_topic_note"] is not None

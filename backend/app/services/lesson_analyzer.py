@@ -266,6 +266,7 @@ def analyze_lesson_content(
             return {
                 "course_id": course.id,
                 "course_code": course.code,
+                "course_name": course.name,
                 "url_hash": url_digest,
                 "title": cached_lesson.title,
                 "cached": True,
@@ -424,6 +425,7 @@ def analyze_lesson_content(
     return {
         "course_id": course.id,
         "course_code": course.code,
+        "course_name": course.name,
         "url_hash": url_digest,
         "title": lesson_row.title,
         "cached": False,
@@ -437,5 +439,298 @@ def analyze_lesson_content(
         "sources": selected_sources,
         "weak_topic_note": _build_weak_topic_note(
             db, course, topic_obj.name if topic_confirmed and topic_obj else None
+        ),
+    }
+
+
+def analyze_lesson_auto(
+    db: Session,
+    *,
+    url: str,
+    title: str,
+    text: str,
+    force_refresh: bool = False,
+) -> dict[str, Any]:
+    """Automatically detect which course & topic visible lesson text belongs to."""
+    courses = db.query(Course).order_by(Course.id.asc()).all()
+    if not courses:
+        raise ValueError("No courses found in the database yet.")
+
+    canonical_url = url.strip() or f"local://auto/{title.strip()}"
+    url_digest = hash_url(canonical_url)
+
+    topics_all = db.query(Topic).order_by(Topic.course_id.asc(), Topic.order.asc()).all()
+    topics_by_course: dict[int, list[Topic]] = {}
+    topics_by_id: dict[int, Topic] = {}
+    for t in topics_all:
+        topics_by_course.setdefault(t.course_id, []).append(t)
+        topics_by_id[t.id] = t
+    courses_by_id = {c.id: c for c in courses}
+    courses_by_code = {c.code.upper(): c for c in courses}
+
+    # Check URL-hash cache across courses when course_id is omitted
+    cached_lesson = (
+        db.query(Lesson)
+        .filter(Lesson.url_hash == url_digest)
+        .order_by(Lesson.id.desc())
+        .first()
+    )
+    if cached_lesson is not None and not force_refresh:
+        cached_payload: dict[str, Any] = {}
+        if cached_lesson.research_json:
+            try:
+                cached_payload = json.loads(cached_lesson.research_json)
+            except ValueError:
+                cached_payload = {}
+
+        should_upgrade = (
+            cached_payload.get("mode") == "rule_based_fallback" and has_active_ai_key()
+        )
+        if not should_upgrade:
+            course = courses_by_id.get(cached_lesson.course_id)
+            cached_topic = (
+                topics_by_id.get(cached_lesson.topic_id) if cached_lesson.topic_id else None
+            )
+            topic_confirmed = (
+                course is not None
+                and cached_topic is not None
+                and cached_lesson.confidence >= CONFIDENCE_THRESHOLD
+            )
+            try:
+                summary_list = json.loads(cached_lesson.summary)
+                if not isinstance(summary_list, list):
+                    summary_list = [cached_lesson.summary]
+            except ValueError:
+                summary_list = [cached_lesson.summary]
+
+            return {
+                "course_id": course.id if course else None,
+                "course_code": course.code if course else None,
+                "course_name": course.name if course else "Course not confirmed",
+                "url_hash": url_digest,
+                "title": cached_lesson.title,
+                "cached": True,
+                "mode": cached_payload.get("mode", "cached"),
+                "summary": summary_list,
+                "matched_topic": (
+                    cached_topic.name if topic_confirmed and cached_topic else "Topic not confirmed"
+                ),
+                "topic_confirmed": topic_confirmed,
+                "confidence": round(float(cached_lesson.confidence), 2),
+                "content_check": cached_payload.get("content_check"),
+                "research_notes": cached_payload.get("research_notes", []),
+                "sources": cached_payload.get("sources", []),
+                "weak_topic_note": (
+                    _build_weak_topic_note(
+                        db,
+                        course,
+                        cached_topic.name if topic_confirmed and cached_topic else None,
+                    )
+                    if course
+                    else None
+                ),
+            }
+
+    # Score every course's topics to find best keyword candidate
+    best_course: Course | None = None
+    best_topic_hint = "none"
+    best_conf_hint = 0.0
+    for c in courses:
+        c_topic_names = [t.name for t in topics_by_course.get(c.id, [])]
+        t_match, t_conf = _keyword_match_topic(title, text, c_topic_names)
+        if t_conf > best_conf_hint:
+            best_conf_hint = t_conf
+            best_topic_hint = t_match
+            best_course = c
+
+    queries = _build_research_queries(
+        title,
+        text,
+        best_topic_hint,
+        best_course.name if best_course else "computer science",
+    )
+    research_sources = search_reference_sources(queries, limit_per_query=2)
+    verified_by_url = {s["url"]: s for s in research_sources}
+
+    mode = "rule_based_fallback"
+    summary_points: list[str] = []
+    matched_course_obj: Course | None = None
+    matched_topic_raw = "none"
+    confidence = 0.0
+    content_check: dict[str, str] | None = None
+    research_notes: list[str] = []
+    selected_sources: list[dict[str, str]] = []
+
+    if has_active_ai_key():
+        try:
+            system_prompt = load_prompt("lesson_autodetect_system.txt")
+            user_template = load_prompt("lesson_autodetect_user.txt")
+            courses_lines = []
+            for c in courses:
+                t_list = ", ".join(t.name for t in topics_by_course.get(c.id, []))
+                courses_lines.append(f"- {c.code} ({c.name}): [{t_list}]")
+            courses_block = "\n".join(courses_lines)
+            research_block = (
+                "\n".join(
+                    f"- {s['title']} ({s['url']}): {s['snippet']}" for s in research_sources
+                )
+                if research_sources
+                else "- None available"
+            )
+            user_prompt = user_template.format(
+                courses_block=courses_block,
+                title=title or "(Untitled page)",
+                text=text[:12000],
+                research_block=research_block,
+            )
+            raw_reply = call_nebius_chat(system_prompt, user_prompt)
+            parsed = extract_json_object(raw_reply)
+
+            raw_summary = parsed.get("summary", [])
+            if isinstance(raw_summary, list):
+                summary_points = [str(item).strip() for item in raw_summary if str(item).strip()][:4]
+
+            raw_code = str(parsed.get("matched_course_code", "none")).strip().upper()
+            matched_course_obj = courses_by_code.get(raw_code)
+
+            if matched_course_obj is not None:
+                c_topic_lookup = {
+                    t.name.lower(): t for t in topics_by_course.get(matched_course_obj.id, [])
+                }
+                raw_topic = str(parsed.get("matched_topic", "none")).strip()
+                matched_t_obj = c_topic_lookup.get(raw_topic.lower())
+                matched_topic_raw = matched_t_obj.name if matched_t_obj else "none"
+            else:
+                matched_topic_raw = "none"
+
+            confidence = max(0.0, min(1.0, float(parsed.get("confidence", 0.0))))
+            if matched_course_obj is None or matched_topic_raw == "none":
+                confidence = min(confidence, 0.55)
+
+            raw_check = parsed.get("content_check")
+            if isinstance(raw_check, dict):
+                status_val = str(raw_check.get("status", "up_to_date")).strip().lower()
+                if status_val not in {"up_to_date", "needs_update", "outdated"}:
+                    status_val = "needs_update"
+                verdict_val = str(raw_check.get("verdict", "")).strip()
+                if verdict_val:
+                    content_check = {"status": status_val, "verdict": verdict_val}
+
+            raw_notes = parsed.get("research_notes", [])
+            if isinstance(raw_notes, list):
+                research_notes = [str(n).strip() for n in raw_notes if str(n).strip()][:3]
+
+            raw_urls = parsed.get("verified_source_urls", [])
+            if isinstance(raw_urls, list):
+                for u in raw_urls:
+                    u_str = str(u).strip()
+                    if u_str in verified_by_url:
+                        src = verified_by_url[u_str]
+                        selected_sources.append({"title": src["title"], "url": src["url"]})
+
+            if not selected_sources and research_sources:
+                selected_sources = [
+                    {"title": s["title"], "url": s["url"]} for s in research_sources[:3]
+                ]
+
+            if summary_points:
+                mode = get_active_provider_name()
+        except Exception:
+            mode = "rule_based_fallback"
+            summary_points = []
+
+    if mode not in ("nebius", "openrouter"):
+        summary_points = _extractive_summary(text)
+        matched_course_obj = best_course if best_conf_hint >= CONFIDENCE_THRESHOLD else None
+        matched_topic_raw = best_topic_hint if matched_course_obj else "none"
+        confidence = best_conf_hint
+        selected_sources = [{"title": s["title"], "url": s["url"]} for s in research_sources[:3]]
+        research_notes = [
+            f"{s['title']}: {s['snippet']}" for s in research_sources[:3] if s.get("snippet")
+        ]
+        if not research_notes:
+            research_notes = ["Investigated visible content across all available course syllabi."]
+        content_check = {
+            "status": "up_to_date" if matched_course_obj else "needs_update",
+            "verdict": (
+                f"Detected match with {matched_course_obj.code} — '{matched_topic_raw}' ({round(confidence * 100)}% match)."
+                if matched_course_obj
+                else "Visible content did not match any stored course syllabus with high confidence."
+            ),
+        }
+
+    topic_obj: Topic | None = None
+    if matched_course_obj is not None and matched_topic_raw != "none":
+        c_topic_lookup = {
+            t.name.lower(): t for t in topics_by_course.get(matched_course_obj.id, [])
+        }
+        topic_obj = c_topic_lookup.get(matched_topic_raw.lower())
+
+    topic_confirmed = (
+        matched_course_obj is not None
+        and topic_obj is not None
+        and confidence >= CONFIDENCE_THRESHOLD
+    )
+    display_topic = topic_obj.name if topic_confirmed and topic_obj else "Topic not confirmed"
+
+    research_json = json.dumps(
+        {
+            "mode": mode,
+            "content_check": content_check,
+            "research_notes": research_notes,
+            "sources": selected_sources,
+        }
+    )
+
+    # Persist into lessons table when a course is identified so it appears on Lessons & Topics UI
+    if matched_course_obj is not None:
+        existing_for_course = (
+            db.query(Lesson)
+            .filter(Lesson.course_id == matched_course_obj.id, Lesson.url_hash == url_digest)
+            .first()
+        )
+        if existing_for_course is not None:
+            existing_for_course.topic_id = topic_obj.id if topic_confirmed and topic_obj else None
+            existing_for_course.title = (title or "Untitled lesson")[:500]
+            existing_for_course.summary = json.dumps(summary_points)
+            existing_for_course.confidence = round(float(confidence), 2)
+            existing_for_course.research_json = research_json
+        else:
+            db.add(
+                Lesson(
+                    course_id=matched_course_obj.id,
+                    topic_id=topic_obj.id if topic_confirmed and topic_obj else None,
+                    url_hash=url_digest,
+                    title=(title or "Untitled lesson")[:500],
+                    summary=json.dumps(summary_points),
+                    confidence=round(float(confidence), 2),
+                    research_json=research_json,
+                )
+            )
+        db.commit()
+
+    return {
+        "course_id": matched_course_obj.id if matched_course_obj else None,
+        "course_code": matched_course_obj.code if matched_course_obj else None,
+        "course_name": matched_course_obj.name if matched_course_obj else "Course not confirmed",
+        "url_hash": url_digest,
+        "title": (title or "Untitled lesson")[:500],
+        "cached": False,
+        "mode": mode,
+        "summary": summary_points,
+        "matched_topic": display_topic,
+        "topic_confirmed": topic_confirmed,
+        "confidence": round(float(confidence), 2),
+        "content_check": content_check,
+        "research_notes": research_notes,
+        "sources": selected_sources,
+        "weak_topic_note": (
+            _build_weak_topic_note(
+                db,
+                matched_course_obj,
+                topic_obj.name if topic_confirmed and topic_obj else None,
+            )
+            if matched_course_obj
+            else None
         ),
     }
