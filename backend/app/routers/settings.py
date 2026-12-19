@@ -80,7 +80,61 @@ def _ai_settings_snapshot() -> dict[str, Any]:
             "base_url": settings.OPENROUTER_BASE_URL,
             "model": settings.OPENROUTER_MODEL,
         },
+        "supabase": {
+            "configured": bool(settings.SUPABASE_URL and settings.SUPABASE_KEY),
+            "url": settings.SUPABASE_URL,
+            "key_masked": _mask_key(settings.SUPABASE_KEY),
+        },
     }
+
+
+class SupabaseSettingsUpdate(BaseModel):
+    supabase_url: str | None = None
+    supabase_key: str | None = None
+    clear_supabase_key: bool = False
+
+
+@router.get("/supabase")
+def get_supabase_settings(_current_user: User = Depends(require_staff)) -> dict[str, Any]:
+    """Return Supabase connection status (key masked)."""
+    from app.services.supabase_sync import get_supabase_status
+
+    status_info = get_supabase_status()
+    status_info["key_masked"] = _mask_key(settings.SUPABASE_KEY)
+    return status_info
+
+
+@router.put("/supabase")
+def update_supabase_settings(
+    payload: SupabaseSettingsUpdate,
+    _current_user: User = Depends(require_staff),
+) -> dict[str, Any]:
+    """Configure Supabase URL and API key safely in runtime config and .env."""
+    from app.services.supabase_sync import get_supabase_status
+
+    env_updates: dict[str, str] = {}
+    if payload.supabase_url is not None and payload.supabase_url.strip() != "":
+        cleaned_url = _validate_url(payload.supabase_url).rstrip("/")
+        settings.SUPABASE_URL = cleaned_url
+        os.environ["SUPABASE_URL"] = cleaned_url
+        env_updates["SUPABASE_URL"] = cleaned_url
+
+    if payload.clear_supabase_key:
+        settings.SUPABASE_KEY = ""
+        os.environ["SUPABASE_KEY"] = ""
+        env_updates["SUPABASE_KEY"] = ""
+    elif payload.supabase_key is not None and payload.supabase_key.strip() != "":
+        cleaned_key = payload.supabase_key.strip()
+        settings.SUPABASE_KEY = cleaned_key
+        os.environ["SUPABASE_KEY"] = cleaned_key
+        env_updates["SUPABASE_KEY"] = cleaned_key
+
+    if env_updates:
+        _persist_env_updates(env_updates)
+
+    status_info = get_supabase_status()
+    status_info["key_masked"] = _mask_key(settings.SUPABASE_KEY)
+    return {"status": "saved", **status_info}
 
 
 class NebiusSettingsUpdate(BaseModel):

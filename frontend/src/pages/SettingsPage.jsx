@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { fetchAISettings, saveAISettings } from "../api/client";
+import {
+  fetchAISettings,
+  fetchSupabaseSettings,
+  saveAISettings,
+  saveSupabaseSettings,
+} from "../api/client";
 
 const OPENROUTER_MODELS = [
   "openrouter/free",
@@ -22,6 +27,10 @@ export default function SettingsPage({ token }) {
   const [nebiusUrl, setNebiusUrl] = useState("https://api.tokenfactory.eu-south1.nebius.com/v1/");
   const [nebiusModel, setNebiusModel] = useState("zai-org/GLM-5.4");
 
+  const [supabaseInfo, setSupabaseInfo] = useState(null);
+  const [supabaseUrl, setSupabaseUrl] = useState("https://mluzsldwktyyfyeaxhrt.supabase.co");
+  const [supabaseKey, setSupabaseKey] = useState("");
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -31,8 +40,15 @@ export default function SettingsPage({ token }) {
     setLoading(true);
     setError("");
     try {
-      const data = await fetchAISettings(token);
+      const [data, supaData] = await Promise.all([
+        fetchAISettings(token),
+        fetchSupabaseSettings(token).catch(() => null),
+      ]);
       setInfo(data);
+      if (supaData) {
+        setSupabaseInfo(supaData);
+        if (supaData.url) setSupabaseUrl(supaData.url);
+      }
       setProvider(data.active_provider || data.ai_provider || "openrouter");
       if (data.openrouter) {
         setOpenrouterUrl(data.openrouter.base_url || "https://openrouter.ai/api/v1");
@@ -72,6 +88,13 @@ export default function SettingsPage({ token }) {
       if (nebiusKey.trim()) payload.nebius_api_key = nebiusKey.trim();
 
       const res = await saveAISettings(token, payload);
+      if (supabaseUrl.trim() || supabaseKey.trim()) {
+        const supaPayload = { supabase_url: supabaseUrl.trim() };
+        if (supabaseKey.trim()) supaPayload.supabase_key = supabaseKey.trim();
+        const supaRes = await saveSupabaseSettings(token, supaPayload);
+        setSupabaseInfo(supaRes);
+        setSupabaseKey("");
+      }
       setInfo(res);
       setOpenrouterKey("");
       setNebiusKey("");
@@ -324,6 +347,56 @@ export default function SettingsPage({ token }) {
                   Clear Nebius Key
                 </button>
               )}
+            </div>
+          </div>
+
+          <div className="card" style={{ marginTop: 20 }}>
+            <h2 className="section-title">
+              <span>Supabase Tracking Sync (<code>lesson_analysis_events</code>)</span>
+              <span
+                className={`badge ${
+                  supabaseInfo?.configured ? "badge-low" : "badge-neutral"
+                }`}
+              >
+                {supabaseInfo?.configured
+                  ? `Connected (${supabaseInfo.key_masked || "key saved"})`
+                  : "Not configured"}
+              </span>
+            </h2>
+            <p className="page-subtitle" style={{ marginBottom: 14 }}>
+              Syncs every lesson analysis event (valid, fake/Lorem ipsum, abandoned/outdated, useless) to your Supabase table. Run <code>backend/supabase_schema.sql</code> in Supabase SQL Editor and use your <code>sb_secret_...</code> / <code>service_role</code> key for server inserts.
+            </p>
+            <div className="grid-2" style={{ marginTop: 0 }}>
+              <div className="form-group">
+                <label className="form-label" htmlFor="supa-url">
+                  Supabase Project URL (<code>SUPABASE_URL</code>)
+                </label>
+                <input
+                  id="supa-url"
+                  type="url"
+                  className="input"
+                  value={supabaseUrl}
+                  onChange={(e) => setSupabaseUrl(e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" htmlFor="supa-key">
+                  Supabase Key (<code>SUPABASE_KEY</code>)
+                </label>
+                <input
+                  id="supa-key"
+                  type="password"
+                  className="input"
+                  placeholder={
+                    supabaseInfo?.configured
+                      ? `Saved (${supabaseInfo.key_masked}) — paste to replace`
+                      : "sb_secret_... or service_role key"
+                  }
+                  value={supabaseKey}
+                  onChange={(e) => setSupabaseKey(e.target.value)}
+                  autoComplete="off"
+                />
+              </div>
             </div>
           </div>
 

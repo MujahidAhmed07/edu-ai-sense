@@ -189,3 +189,27 @@ class AuditLog(Base):
     resource: Mapped[str] = mapped_column(String(255), nullable=False)
     details: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)
+
+
+class LessonAnalysisEvent(Base):
+    """Tracks every lesson analysis run and classifies fake, abandoned, useless, or valid content."""
+
+    __tablename__ = "lesson_analysis_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    course_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("courses.id"), nullable=True, index=True)
+    course_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    url_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    source: Mapped[str] = mapped_column(String(32), nullable=False, default="extension")
+    mode: Mapped[str] = mapped_column(String(32), nullable=False, default="rule_based_fallback")
+    classification: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    matched_topic: Mapped[str] = mapped_column(String(255), nullable=False, default="Topic not confirmed")
+    topic_confirmed: Mapped[bool] = mapped_column(Integer, nullable=False, default=0)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    is_fake: Mapped[bool] = mapped_column(Integer, nullable=False, default=0)
+    is_abandoned: Mapped[bool] = mapped_column(Integer, nullable=False, default=0)
+    is_useless: Mapped[bool] = mapped_column(Integer, nullable=False, default=0)
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    supabase_synced: Mapped[bool] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=_utcnow)

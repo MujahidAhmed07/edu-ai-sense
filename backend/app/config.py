@@ -88,5 +88,8 @@ class Settings:
     )
     SMALL_DATA_THRESHOLD: int = int(os.environ.get("SMALL_DATA_THRESHOLD", "30"))
 
+    SUPABASE_URL: str = os.environ.get("SUPABASE_URL", "")
+    SUPABASE_KEY: str = os.environ.get("SUPABASE_KEY", "")
+
 
 settings = Settings()

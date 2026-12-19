@@ -10,7 +10,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import Course, Lesson, Topic
+from app.models import Course, Lesson, LessonAnalysisEvent, Topic
 from app.services.analytics import compute_weak_topics
 from app.services.nebius_client import (
     call_nebius_chat,
@@ -21,6 +21,7 @@ from app.services.nebius_client import (
 )
 from app.services.research import search_reference_sources
 from app.services.security import hash_url
+from app.services.supabase_sync import get_supabase_status, push_event_to_supabase
 
 CONFIDENCE_THRESHOLD = 0.6
 
@@ -244,6 +245,120 @@ def serialize_lesson(
         "junk_alert": research_payload.get("junk_alert"),
         "research_notes": research_payload.get("research_notes", []),
         "sources": research_payload.get("sources", []),
+    }
+
+
+def record_lesson_analysis_event(
+    db: Session,
+    result: dict[str, Any],
+    *,
+    source: str = "extension",
+) -> LessonAnalysisEvent:
+    """Persist an analysis tracking event locally and sync to Supabase when configured."""
+    junk = result.get("junk_alert") or {}
+    check = result.get("content_check") or {}
+    is_fake = bool(junk.get("detected"))
+    is_abandoned = (not is_fake) and (check.get("status") == "outdated")
+    is_useless = (not is_fake) and (not is_abandoned) and (not bool(result.get("topic_confirmed")))
+
+    if is_fake:
+        classification = "fake"
+        reason = str(junk.get("message") or "Placeholder / fake content detected.")
+    elif is_abandoned:
+        classification = "abandoned"
+        reason = str(check.get("verdict") or "Content flagged as outdated / abandoned.")
+    elif is_useless:
+        classification = "useless"
+        reason = "Content did not match any course topic with >= 60% confidence."
+    else:
+        classification = "valid"
+        reason = str(
+            check.get("verdict")
+            or f"Matched {result.get('course_code') or ''} — {result.get('matched_topic')}."
+        )
+
+    event_payload = {
+        "course_id": result.get("course_id"),
+        "course_code": result.get("course_code"),
+        "title": str(result.get("title") or "Untitled lesson")[:500],
+        "url_hash": str(result.get("url_hash") or ""),
+        "source": source,
+        "mode": str(result.get("mode") or "rule_based_fallback"),
+        "classification": classification,
+        "matched_topic": str(result.get("matched_topic") or "Topic not confirmed"),
+        "topic_confirmed": bool(result.get("topic_confirmed")),
+        "confidence": float(result.get("confidence") or 0.0),
+        "is_fake": is_fake,
+        "is_abandoned": is_abandoned,
+        "is_useless": is_useless,
+        "reason": reason,
+    }
+
+    synced = push_event_to_supabase(event_payload)
+    row = LessonAnalysisEvent(
+        course_id=event_payload["course_id"],
+        course_code=event_payload["course_code"],
+        title=event_payload["title"],
+        url_hash=event_payload["url_hash"],
+        source=event_payload["source"],
+        mode=event_payload["mode"],
+        classification=classification,
+        matched_topic=event_payload["matched_topic"],
+        topic_confirmed=1 if event_payload["topic_confirmed"] else 0,
+        confidence=event_payload["confidence"],
+        is_fake=1 if is_fake else 0,
+        is_abandoned=1 if is_abandoned else 0,
+        is_useless=1 if is_useless else 0,
+        reason=reason,
+        supabase_synced=1 if synced else 0,
+    )
+    db.add(row)
+    db.commit()
+    return row
+
+
+def get_lesson_analytics_summary(db: Session) -> dict[str, Any]:
+    """Aggregate staff/extension analysis counts and classifications for the dashboard."""
+    events = (
+        db.query(LessonAnalysisEvent)
+        .order_by(LessonAnalysisEvent.id.desc())
+        .all()
+    )
+    total = len(events)
+    fake_count = sum(1 for e in events if e.classification == "fake")
+    abandoned_count = sum(1 for e in events if e.classification == "abandoned")
+    useless_count = sum(1 for e in events if e.classification == "useless")
+    valid_count = sum(1 for e in events if e.classification == "valid")
+    ext_count = sum(1 for e in events if e.source == "extension")
+    web_count = sum(1 for e in events if e.source == "web")
+
+    recent = [
+        {
+            "id": e.id,
+            "course_id": e.course_id,
+            "course_code": e.course_code,
+            "title": e.title,
+            "source": e.source,
+            "mode": e.mode,
+            "classification": e.classification,
+            "matched_topic": e.matched_topic,
+            "confidence": round(float(e.confidence), 2),
+            "reason": e.reason,
+            "supabase_synced": bool(e.supabase_synced),
+            "created_at": e.created_at.isoformat() if e.created_at else None,
+        }
+        for e in events[:25]
+    ]
+
+    return {
+        "total_analyses": total,
+        "valid_count": valid_count,
+        "fake_count": fake_count,
+        "abandoned_count": abandoned_count,
+        "useless_count": useless_count,
+        "by_source": {"extension": ext_count, "web": web_count},
+        "supabase": get_supabase_status(),
+        "recent_events": recent,
     }
 
 

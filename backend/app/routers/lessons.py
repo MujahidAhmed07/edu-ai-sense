@@ -13,7 +13,9 @@ from app.models import Course
 from app.services.lesson_analyzer import (
     analyze_lesson_auto,
     analyze_lesson_content,
+    get_lesson_analytics_summary,
     list_analyzed_lessons,
+    record_lesson_analysis_event,
 )
 
 router = APIRouter(prefix="/lesson", tags=["lesson"])
@@ -25,6 +27,7 @@ class LessonAnalyzeRequest(BaseModel):
     title: str = Field(default="", max_length=500)
     text: str = Field(min_length=30, max_length=60000)
     force_refresh: bool = False
+    source: str = Field(default="extension", max_length=32)
 
 
 @router.get("/courses")
@@ -53,21 +56,33 @@ def get_analyzed_lessons(
     return {"lessons": list_analyzed_lessons(db, course_id=course_id)}
 
 
+@router.get("/analytics")
+def get_lesson_analytics(db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Return analysis counts and fake/abandoned/useless content tracking metrics."""
+    return get_lesson_analytics_summary(db)
+
+
 @router.post("/analyze")
 def analyze_lesson(
     payload: LessonAnalyzeRequest,
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Analyze visible lesson text (auto-detecting course if course_id is omitted)."""
+    src = payload.source.strip().lower() if payload.source else "extension"
+    if src not in {"extension", "web"}:
+        src = "extension"
+
     if payload.course_id is None:
         try:
-            return analyze_lesson_auto(
+            result = analyze_lesson_auto(
                 db,
                 url=payload.url,
                 title=payload.title,
                 text=payload.text,
                 force_refresh=payload.force_refresh,
             )
+            record_lesson_analysis_event(db, result, source=src)
+            return result
         except ValueError as exc:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -81,7 +96,7 @@ def analyze_lesson(
             detail="Course not found.",
         )
 
-    return analyze_lesson_content(
+    result = analyze_lesson_content(
         db,
         course=course,
         url=payload.url,
@@ -89,3 +104,5 @@ def analyze_lesson(
         text=payload.text,
         force_refresh=payload.force_refresh,
     )
+    record_lesson_analysis_event(db, result, source=src)
+    return result

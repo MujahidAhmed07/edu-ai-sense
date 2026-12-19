@@ -129,6 +129,27 @@ export async function fetchLessons(courseId) {
   return handleResponse(res);
 }
 
+export async function fetchLessonAnalytics() {
+  const res = await fetch(`${API_BASE}/lesson/analytics`);
+  return handleResponse(res);
+}
+
+export async function fetchSupabaseSettings(token) {
+  const res = await fetch(`${API_BASE}/settings/supabase`, {
+    headers: authHeaders(token),
+  });
+  return handleResponse(res);
+}
+
+export async function saveSupabaseSettings(token, payload) {
+  const res = await fetch(`${API_BASE}/settings/supabase`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify(payload),
+  });
+  return handleResponse(res);
+}
+
 export const EXTENSION_DOWNLOAD_URL = `${API_BASE}/extension/download`;
 export const DEMO_LESSON_URL = `${API_BASE}/demo-lesson`;
 
@@ -136,7 +157,7 @@ export async function analyzeLessonText(payload) {
   const res = await fetch(`${API_BASE}/lesson/analyze`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ source: "web", ...payload }),
   });
   return handleResponse(res);
 }

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   fetchCourseRisk,
   fetchCourses,
+  fetchLessonAnalytics,
   fetchRecommendations,
   fetchWeakTopics,
   generateRecommendations,
@@ -41,6 +42,7 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
   const [selectedId, setSelectedId] = useState(null);
   const [riskDetail, setRiskDetail] = useState(null);
   const [weakData, setWeakData] = useState(null);
+  const [lessonAnalytics, setLessonAnalytics] = useState(null);
   const [recs, setRecs] = useState([]);
   const [recMode, setRecMode] = useState("");
   const [generatingRecs, setGeneratingRecs] = useState(false);
@@ -52,9 +54,13 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
     setLoading(true);
     setError("");
     try {
-      const res = await fetchCourses(token);
+      const [res, analyticsRes] = await Promise.all([
+        fetchCourses(token),
+        fetchLessonAnalytics().catch(() => null),
+      ]);
       const list = res.courses || [];
       setCourses(list);
+      if (analyticsRes) setLessonAnalytics(analyticsRes);
       if (list.length > 0) {
         setSelectedId((prev) =>
           prev && list.some((c) => c.course_id === prev) ? prev : list[0].course_id
@@ -314,6 +320,111 @@ export default function RiskDashboardPage({ token, onGoToUpload }) {
               })}
             </div>
           </div>
+
+          {lessonAnalytics && (
+            <div className="card" style={{ marginTop: 22 }}>
+              <h2 className="section-title">
+                <span>Live Content &amp; Lesson Analysis Tracking</span>
+                <span
+                  className={`badge ${
+                    lessonAnalytics.supabase?.configured ? "badge-low" : "badge-neutral"
+                  }`}
+                >
+                  {lessonAnalytics.supabase?.configured
+                    ? `Supabase: ${lessonAnalytics.supabase.last_sync_status}`
+                    : "Local DB Tracking (Configure Supabase in AI Settings)"}
+                </span>
+              </h2>
+              <div className="kpi-grid" style={{ marginBottom: 16 }}>
+                <div className="card" style={{ background: "var(--surface-muted)" }}>
+                  <div className="kpi-label">Total Staff / Extension Analyses</div>
+                  <div className="kpi-value">{lessonAnalytics.total_analyses}</div>
+                  <div className="kpi-meta">
+                    Extension: {lessonAnalytics.by_source?.extension || 0} • Web:{" "}
+                    {lessonAnalytics.by_source?.web || 0}
+                  </div>
+                </div>
+                <div className="card" style={{ background: "var(--danger-soft)", borderColor: "#fecaca" }}>
+                  <div className="kpi-label" style={{ color: "var(--danger)" }}>
+                    Fake / Placeholder Content
+                  </div>
+                  <div className="kpi-value" style={{ color: "var(--danger)" }}>
+                    {lessonAnalytics.fake_count}
+                  </div>
+                  <div className="kpi-meta">Lorem ipsum, filler &amp; gibberish flagged</div>
+                </div>
+                <div className="card" style={{ background: "var(--warning-soft)", borderColor: "#fde68a" }}>
+                  <div className="kpi-label" style={{ color: "var(--warning)" }}>
+                    Abandoned / Outdated Content
+                  </div>
+                  <div className="kpi-value" style={{ color: "var(--warning)" }}>
+                    {lessonAnalytics.abandoned_count}
+                  </div>
+                  <div className="kpi-meta">Flagged outdated during investigation</div>
+                </div>
+                <div className="card" style={{ background: "var(--surface-muted)" }}>
+                  <div className="kpi-label">Useless / Unmatched Content</div>
+                  <div className="kpi-value">{lessonAnalytics.useless_count}</div>
+                  <div className="kpi-meta">Off-topic or &lt; 60% syllabus confidence</div>
+                </div>
+              </div>
+
+              {lessonAnalytics.recent_events?.length > 0 && (
+                <div className="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Page / Lesson</th>
+                        <th>Source</th>
+                        <th>Detected Course / Topic</th>
+                        <th>Classification</th>
+                        <th>Reason</th>
+                        <th>Supabase</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lessonAnalytics.recent_events.slice(0, 10).map((ev) => (
+                        <tr key={ev.id}>
+                          <td>
+                            <strong>{ev.title}</strong>
+                          </td>
+                          <td>{ev.source}</td>
+                          <td>
+                            {ev.course_code ? `${ev.course_code} — ` : ""}
+                            {ev.matched_topic} ({Math.round(ev.confidence * 100)}%)
+                          </td>
+                          <td>
+                            <span
+                              className={`badge ${
+                                ev.classification === "fake"
+                                  ? "badge-high"
+                                  : ev.classification === "abandoned" || ev.classification === "useless"
+                                  ? "badge-medium"
+                                  : "badge-low"
+                              }`}
+                              style={{ textTransform: "uppercase" }}
+                            >
+                              {ev.classification}
+                            </span>
+                          </td>
+                          <td style={{ fontSize: "0.84rem" }}>{ev.reason}</td>
+                          <td>
+                            <span
+                              className={`badge ${
+                                ev.supabase_synced ? "badge-low" : "badge-neutral"
+                              }`}
+                            >
+                              {ev.supabase_synced ? "Synced" : "Local"}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
 
           {riskDetail && (
             <div style={{ marginTop: 22 }}>

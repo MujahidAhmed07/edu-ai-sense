@@ -340,3 +340,78 @@ def test_demo_lesson_page_served_live(client_and_db) -> None:
     assert resp.status_code == 200
     assert "text/html" in resp.headers["content-type"]
     assert "Meridian University" in resp.text
+
+
+def test_lesson_analytics_tracks_fake_useless_valid_and_supabase_sync(
+    client_and_db, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    client, _db = client_and_db
+    monkeypatch.setattr("app.routers.settings.ENV_PATH", tmp_path / ".env")
+    monkeypatch.setattr(
+        "app.services.lesson_analyzer.search_reference_sources",
+        lambda queries, limit_per_query=2: [],
+    )
+    pushed_rows: list[dict] = []
+
+    def fake_push(payload: dict) -> bool:
+        pushed_rows.append(payload)
+        return True
+
+    monkeypatch.setattr("app.services.lesson_analyzer.push_event_to_supabase", fake_push)
+
+    # 1. Valid analysis
+    client.post(
+        "/lesson/analyze",
+        json={
+            "course_id": 1,
+            "url": "http://127.0.0.1:5500/valid.html",
+            "title": "Query Optimization & Indexing",
+            "text": "Query optimization uses B-Tree indexing and EXPLAIN ANALYZE to reduce query latency.",
+        },
+    )
+    # 2. Fake / Lorem ipsum analysis
+    client.post(
+        "/lesson/analyze",
+        json={
+            "url": "http://127.0.0.1:5500/fake.html",
+            "title": "Fake Lesson",
+            "text": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt.",
+        },
+    )
+    # 3. Useless / unmatched analysis
+    client.post(
+        "/lesson/analyze",
+        json={
+            "course_id": 1,
+            "url": "http://127.0.0.1:5500/useless.html",
+            "title": "Cooking Blog",
+            "text": "Fresh tomatoes, basil, garlic, and olive oil simmered slowly make a delicious pasta sauce.",
+        },
+    )
+
+    analytics = client.get("/lesson/analytics")
+    assert analytics.status_code == 200
+    a = analytics.json()
+    assert a["total_analyses"] == 3
+    assert a["valid_count"] == 1
+    assert a["fake_count"] == 1
+    assert a["useless_count"] == 1
+    assert len(pushed_rows) == 3
+    assert all(ev["supabase_synced"] is True for ev in a["recent_events"])
+
+    # Supabase settings endpoint masks key
+    tok = client.post(
+        "/auth/login",
+        json={"email": "staff@eduinsight.edu", "password": "staff1234"},
+    ).json()["access_token"]
+    saved = client.put(
+        "/settings/supabase",
+        headers={"Authorization": f"Bearer {tok}"},
+        json={
+            "supabase_url": "https://mluzsldwktyyfyeaxhrt.supabase.co",
+            "supabase_key": "sb_secret_test_12345678",
+        },
+    )
+    assert saved.status_code == 200
+    assert saved.json()["configured"] is True
+    assert "sb_secret_test_12345678" not in json.dumps(saved.json())
